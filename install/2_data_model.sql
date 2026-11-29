@@ -122,8 +122,6 @@ INSERT INTO tng.files VALUES
 	(35, 'logo', 'relic.png', false, true, '2026-02-27 12:40:36.387951'),
 	(36, 'logo', 'uni_vie.png', true, true, '2026-02-27 13:00:49.133308'),
 	(32, 'logo', '2025-12-24_08-06_1.png', true, false, '2026-02-27 12:15:47.093848'),
-	(33, 'logo', '2025-12-24_08-06_1.png', true, false, '2026-02-27 12:15:54.344406'),
-	(34, 'logo', '2025-12-24_08-06_1.png', true, false, '2026-02-27 12:15:58.881482'),
 	(29, 'logo', 'Uni_Logo.png', true, false, '2026-02-27 12:09:06.223741'),
 	(27, 'logo', 'Uni_Logo.jpg', true, false, '2026-02-27 12:09:06.222642');
 

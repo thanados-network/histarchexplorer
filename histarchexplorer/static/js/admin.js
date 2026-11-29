@@ -243,7 +243,7 @@ function editMap(mapId, enabled) {
 function addMap() {
   const modalElement = document.getElementById('addMapModal');
   if (modalElement) {
-    const modal = new bootstrap.Modal(modalElement);
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
     modal.show();
   }
 }
@@ -375,7 +375,7 @@ document.getElementById('refreshSystemCache')?.addEventListener('click', functio
 
 document.getElementById('logoutButton')?.addEventListener('click', function () {
   if (confirm('Are you sure you want to logout?')) {
-    window.location.href = '/logout';
+    submitPostAction('/logout');
   }
 });
 
@@ -498,7 +498,8 @@ function deleteEntry(id, name, tab) {
   if (confirmedDelete) {
     confirmedDelete.href = `/admin/delete_entry/${id}/${tab}`;
   }
-  const myModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+  const myModal = bootstrap.Modal.getOrCreateInstance(
+    document.getElementById('deleteModal'));
   myModal.show();
 }
 
@@ -512,7 +513,8 @@ function deleteMap(id, name) {
   if (confirmedDelete) {
     confirmedDelete.href = `/admin/delete_map/${id}`;
   }
-  const myModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+  const myModal = bootstrap.Modal.getOrCreateInstance(
+    document.getElementById('deleteModal'));
   myModal.show();
 }
 
@@ -528,9 +530,27 @@ function deleteLink(linkId, startName, configProperty, endName, tab, entry) {
     confirmedDelete.href = `/admin/delete_link/${linkId}/${tab}/${entry}`;
   }
 
-  const myModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+  const myModal = bootstrap.Modal.getOrCreateInstance(
+    document.getElementById('deleteModal'));
   myModal.show();
 }
+
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('.js-delete-trigger');
+  if (!trigger) return;
+  const deleteName = document.getElementById('deleteName');
+  if (deleteName) {
+    deleteName.textContent = trigger.dataset.deleteName || '';
+  }
+  const confirmedDelete = document.getElementById('confirmedDelete');
+  if (confirmedDelete) {
+    confirmedDelete.href = trigger.dataset.deleteUrl || '#';
+  }
+  const modalEl = document.getElementById('deleteModal');
+  if (modalEl) {
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+});
 
 document.getElementById('confirmedDelete')?.addEventListener('click', event => {
   const targetUrl = event.currentTarget.getAttribute('href');
@@ -1066,7 +1086,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const csrfToken =
         document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-      fetch(btnImportDoi.dataset.importUrl || '/admin/publications/import_doi', {
+      fetch(btnImportDoi.dataset.importUrl || '/admin/import_doi', {
         method: 'POST',
         body: formData,
         headers: {

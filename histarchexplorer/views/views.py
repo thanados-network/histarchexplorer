@@ -17,6 +17,7 @@ from histarchexplorer.services.statistics import (
     get_landing_statistics)
 from histarchexplorer.utils.view_util import (get_view_class_count,
                                               render_page_template, slugify)
+from histarchexplorer.views.admin import check_manager_user
 
 
 @app.route('/')
@@ -166,12 +167,12 @@ def get_entities_count_by_case_study() -> Response:
     return jsonify(ApiAccess.get_entities_count_by_case_studies())
 
 
-@app.route("/refresh-cache/<int:id_>", methods=["GET", "POST"])
+@app.route("/refresh-cache/<int:id_>", methods=["POST"])
 @login_required
 def refresh_cache(id_: int) -> ResponseValue | tuple[ResponseValue, int]:
     """Clear cached data for a specific entity and reload its view.
 
-    Requires administrative login. Deletes the memoized cache for the
+    Requires manager or admin login. Deletes the memoized cache for the
     given entity ID, then redirects to its presentation page.
 
     Args:
@@ -181,9 +182,10 @@ def refresh_cache(id_: int) -> ResponseValue | tuple[ResponseValue, int]:
         ResponseValue: Redirect to the entity page on success, or JSON
             error message with HTTP 500 on failure.
     """
+    check_manager_user()
     try:
         forget_entity(id_)
         return redirect(url_for('entity_view', id_=id_))
-    except Exception as e:
-        return jsonify({
-            "message": _("Failed to clear cache: %(error)s", error=e)}), 500
+    except Exception:
+        app.logger.exception('Failed to clear cache for entity %s', id_)
+        return jsonify({"message": _("Failed to clear cache.")}), 500

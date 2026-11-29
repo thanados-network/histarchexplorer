@@ -3,14 +3,27 @@ import logging
 import re
 from typing import Annotated, Any, Dict, List, Union
 
+import psycopg2
 from pydantic import (
     BaseModel, Field, TypeAdapter, field_validator, model_validator)
 from pydantic_core import PydanticUndefined
 
 from histarchexplorer.database.settings import (
-    create_settings_table, get_settings, save_settings)
+    create_settings_table, get_settings, save_settings, save_settings_batch)
 
 logger = logging.getLogger(__name__)
+_SETTINGS_TABLE_ENSURED = False
+_DEFAULT_SAVE_SETTINGS = save_settings
+
+
+def _persist_settings(items: dict[str, Any]) -> None:
+    if not items:
+        return
+    if save_settings is not _DEFAULT_SAVE_SETTINGS:
+        for key, value in items.items():
+            save_settings(key, value)
+        return
+    save_settings_batch(items)
 
 
 def parse_vocabulary_ids(value: str) -> list[int]:
@@ -204,9 +217,17 @@ class Settings(BaseModel):
         overrides with standard default settings, handles migration and
         sanitization, and returns the active Settings instance.
         """
-        create_settings_table()
+        global _SETTINGS_TABLE_ENSURED  # pylint: disable=global-statement
+        if not _SETTINGS_TABLE_ENSURED:
+            create_settings_table()
+            _SETTINGS_TABLE_ENSURED = True
         default_settings = cls().model_dump()
-        db_settings_raw = {row['key']: row['value'] for row in get_settings()}
+        try:
+            raw_rows = get_settings()
+        except psycopg2.errors.UndefinedTable:
+            create_settings_table()
+            raw_rows = get_settings()
+        db_settings_raw = {row['key']: row['value'] for row in raw_rows}
 
         merged_settings_data = {**default_settings, **db_settings_raw}
 
@@ -245,9 +266,11 @@ class Settings(BaseModel):
             merged_settings_data)
 
         instance = cls(**merged_settings_data)
-        for key, value in instance.model_dump().items():
-            if key not in db_settings_raw or db_settings_raw[key] != value:
-                save_settings(key, value)
+        changed = {
+            key: value for key, value in instance.model_dump().items()
+            if key not in db_settings_raw or db_settings_raw[key] != value}
+        if changed:
+            _persist_settings(changed)
         return instance
 
     def save_to_db(self) -> None:
@@ -262,8 +285,7 @@ class Settings(BaseModel):
         self.vocabulary_exclude_ids = exclude
         self.menu_management = self.normalize_vocabulary_menu(
             self.menu_management)
-        for key, value in self.model_dump().items():
-            save_settings(key, value)
+        _persist_settings(self.model_dump())
 
     def get_map_settings(self) -> dict[str, Any]:
         """Fetch map-specific display configuration as a dictionary.

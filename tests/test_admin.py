@@ -55,13 +55,13 @@ def test_admin_update_class_visibility(authenticated_client: FlaskClient) -> Non
 
 
 def test_admin_clear_cache(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/admin/clear-cache')
+    rv = authenticated_client.post('/admin/clear-cache')
     assert rv.status_code == 302
 
 
 @pytest.mark.slow
 def test_admin_refresh_system_cache(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/admin/refresh-system-cache')
+    rv = authenticated_client.post('/admin/refresh-system-cache')
     assert rv.status_code == 302
 
 

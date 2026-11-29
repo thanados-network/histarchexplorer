@@ -7,7 +7,7 @@ import os
 def test_delete_entry_main_project(authenticated_client: FlaskClient):
     with patch('histarchexplorer.models.admin.Admin.get_config_class_by_id') as mock_get:
         mock_get.return_value = 5 # Main Project
-        rv = authenticated_client.get('/admin/delete_entry/1/sidebar-team', follow_redirects=True)
+        rv = authenticated_client.post('/admin/delete_entry/1/sidebar-team', follow_redirects=True)
         assert b'Main Project cannot be deleted' in rv.data
 
 from histarchexplorer.models.settings import Settings
@@ -54,25 +54,43 @@ def test_admin_save_errors(authenticated_client: FlaskClient):
             assert b'Error updating settings' in rv.data
 
 def test_logo_management_edge_cases(authenticated_client: FlaskClient):
-    # rename_logo invalid request
-    rv = authenticated_client.post('/admin/rename_logo', data={}, follow_redirects=True)
-    assert b'Invalid request for renaming' in rv.data
-    
-    # rename_logo default logo
+    # rename_file invalid request
+    rv = authenticated_client.post(
+        '/admin/rename_file',
+        data={'file_type': 'logo'},
+        follow_redirects=True)
+    assert b'This field is required' in rv.data
+
+    # rename_file default logo
     with patch('os.path.exists') as mock_exists:
         mock_exists.side_effect = lambda p: 'static' in p
-        rv = authenticated_client.post('/admin/rename_logo', data={'old_name': 'default.png', 'new_name': 'new.png'}, follow_redirects=True)
-        assert b'Cannot rename default logos' in rv.data
-        
-    # rename_logo file not found
+        rv = authenticated_client.post(
+            '/admin/rename_file',
+            data={
+                'old_name': 'default.png',
+                'new_name': 'new.png',
+                'file_type': 'logo'},
+            follow_redirects=True)
+        assert b'Cannot rename default files' in rv.data
+
+    # rename_file file not found
     with patch('os.path.exists') as mock_exists:
         mock_exists.return_value = False
-        rv = authenticated_client.post('/admin/rename_logo', data={'old_name': 'missing.png', 'new_name': 'new.png'}, follow_redirects=True)
+        rv = authenticated_client.post(
+            '/admin/rename_file',
+            data={
+                'old_name': 'missing.png',
+                'new_name': 'new.png',
+                'file_type': 'logo'},
+            follow_redirects=True)
         assert b'Original file not found' in rv.data
 
-    # delete_logo no filename
-    rv = authenticated_client.post('/admin/delete_logo', data={}, follow_redirects=True)
-    assert b'No filename specified for deletion' in rv.data
+    # delete_file deactivated
+    rv = authenticated_client.post(
+        '/admin/delete_file',
+        data={'filename': 'missing.png', 'file_type': 'logo'},
+        follow_redirects=True)
+    assert b'deactivated' in rv.data
 
 def test_set_favicon_edge_cases(authenticated_client: FlaskClient):
     # no filename

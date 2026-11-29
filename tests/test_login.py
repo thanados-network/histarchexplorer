@@ -93,12 +93,12 @@ def test_login_nonexistent_user(client: FlaskClient) -> None:
 
 
 def test_logout_authenticated(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/logout')
+    rv = authenticated_client.post('/logout')
     assert rv.status_code == 302
     assert rv.location == '/'
 
 
 def test_logout_unauthenticated(client: FlaskClient) -> None:
-    rv = client.get('/logout', follow_redirects=False)
+    rv = client.post('/logout', follow_redirects=False)
     assert rv.status_code == 302
     assert '/login' in rv.location

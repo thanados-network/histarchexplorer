@@ -101,7 +101,7 @@ class ConfigEntity:
                 id=entry['id'],
                 name=add_display(entry['name']),
                 acronym=entry['acronym'],
-                description=add_display(entry['description']),
+                description=add_display(entry['description'], unescape=False),
                 website=entry['website'],
                 class_id=entry['class_id'],
                 address=add_display(entry['address']),
@@ -163,19 +163,22 @@ def localize(data: dict[str, str] | None) -> str | None:
     return next((v for v in data.values() if v), None)
 
 
-def add_display(data: dict[str, Any] | None) \
-        -> dict[str, dict[str, str | None]]:
+def add_display(
+        data: dict[str, Any] | None,
+        unescape: bool = True) -> dict[str, dict[str, str | None]]:
     if not data:
         return {'display': {'language': None, 'label': ''}}
 
     result = data.copy()
-    label = localize(data)
-    if isinstance(label, str):
-        label = html.unescape(label)
+    raw_label = localize(data)
+    display_label = (
+        html.unescape(raw_label)
+        if (unescape and isinstance(raw_label, str))
+        else raw_label)
 
-    result['display'] = {'language': None, 'label': label}
+    result['display'] = {'language': None, 'label': display_label}
     for lang, value in data.items():
-        if value == label:
+        if value == raw_label:
             result['display']['language'] = lang
             break
 

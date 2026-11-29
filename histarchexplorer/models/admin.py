@@ -16,8 +16,6 @@ from histarchexplorer.database.admin import (
     get_all_logos_from_db,
     get_all_assets_from_db,
     get_files_by_type_from_db,
-    synchronize_teams_with_db,
-    synchronize_icons_with_db,
     get_all_teams_from_db,
     TooManyMainProjects)
 from histarchexplorer.database.map import get_maps
@@ -32,8 +30,6 @@ class Admin:
     TooManyMainProjects = TooManyMainProjects
 
     def __init__(self, fields: Optional[dict[str, Any]] = None) -> None:
-        synchronize_teams_with_db()
-        synchronize_icons_with_db()
         self.config_entities = g.config_entities
         self.config_links = g.config_links
         self.config_properties = g.config_properties
@@ -103,12 +99,16 @@ class Admin:
         return delete_entry(id_)
 
     @staticmethod
-    def get_maps() -> tuple[str]:
+    def get_maps() -> list[dict[str, Any]]:
         return get_maps()
 
     @staticmethod
     def get_file_licenses() -> dict[str, Any]:
         return get_file_licenses()
+
+    def get_file_license(
+            self, file_type: str, filename: str) -> Optional[dict[str, Any]]:
+        return self.file_licenses.get(f'{file_type}:{filename}')
 
     @staticmethod
     def add_license(spdx_id: str, uri: str, label: str, category: str) -> None:
@@ -122,8 +122,10 @@ class Admin:
     def update_file_license(
             filename: str,
             license_id: Optional[int],
-            attribution: Optional[str]) -> None:
-        return update_file_license(filename, license_id, attribution)
+            attribution: Optional[str],
+            file_type: Optional[str] = None) -> None:
+        return update_file_license(
+            filename, license_id, attribution, file_type=file_type)
 
     @staticmethod
     def get_all_logos_with_ids() -> list[dict[str, Any]]:
@@ -264,12 +266,14 @@ class Admin:
     def process_roles(self) -> list[dict[str, Any]]:
         return [
             {**entity.__dict__,
-             'name_display_label': entity.name['display']['label']}
+             'name_display_label': entity.name.get('display', {}).get(
+                 'label', '')}
             for entity in self.config_entities
             if entity.class_id == self.config_classes['attribute']]
 
     def process_target_nodes(self) -> list[dict[str, Any]]:
         return [
             {**entity.__dict__,
-             'name_display_label': entity.name['display']['label']}
+             'name_display_label': entity.name.get('display', {}).get(
+                 'label', '')}
             for entity in self.config_entities]

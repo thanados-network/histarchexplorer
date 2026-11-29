@@ -1,7 +1,9 @@
-from typing import Any, NamedTuple
+from typing import Any
 
 import psycopg2.extras
 from flask import g
+
+from histarchexplorer.database.admin import transaction
 
 
 def create_settings_table() -> None:
@@ -15,7 +17,7 @@ def create_settings_table() -> None:
         ); """)
 
 
-def get_settings() -> NamedTuple:
+def get_settings() -> list[dict[str, Any]]:
     g.cursor.execute("SELECT key, value FROM tng.system_settings")
     return g.cursor.fetchall()
 
@@ -36,3 +38,18 @@ def save_settings(key: str, value: Any) -> None:
                 VALUES (%s, %s)
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
             """, (key, psycopg2.extras.Json(value)))
+
+
+def save_settings_batch(items: dict[str, Any]) -> None:
+    if not items:
+        return
+    rows = [(key, psycopg2.extras.Json(val)) for key, val in items.items()]
+    with transaction():
+        psycopg2.extras.execute_values(
+            g.cursor,
+            """
+            INSERT INTO tng.system_settings (key, value)
+            VALUES %s
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+            """,
+            rows)

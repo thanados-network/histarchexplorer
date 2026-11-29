@@ -163,9 +163,14 @@ class TooManyMainProjects(Exception):
     pass
 
 
+def _main_project_class_id() -> int:
+    return int(getattr(g, 'config_classes', {}).get('main-project', 5))
+
+
 def check_if_main_project_exist() -> bool:
     g.cursor.execute(
-        "SELECT 1 FROM tng.entities WHERE class_id = 5 LIMIT 1")
+        "SELECT 1 FROM tng.entities WHERE class_id = %s LIMIT 1",
+        (_main_project_class_id(),))
     return g.cursor.fetchone() is not None
 
 
@@ -179,7 +184,8 @@ def add_entry(data: Mapping[str, Any]) -> int:
     config_class = g.config_classes_map.get(data['category'])
     if config_class is None:
         raise ValueError(f"Unknown category {data['category']}")
-    if config_class == 5 and check_if_main_project_exist():
+    if (config_class == _main_project_class_id()
+            and check_if_main_project_exist()):
         raise TooManyMainProjects()
     with transaction():
         g.cursor.execute(
@@ -241,70 +247,52 @@ def update_config_entry(data: Mapping[str, Any]) -> None:
 
 
 def _upsert_jsonb_fields(config_id: int, data: Mapping[str, Any]) -> None:
-    valid_cols = {'address', 'description', 'name'}
+    valid_cols = ('address', 'description', 'name')
+    g.cursor.execute(
+        'SELECT address, description, name FROM tng.entities WHERE id = %s',
+        (config_id,))
+    row = g.cursor.fetchone()
+    row_dict = row if isinstance(row, Mapping) else {}
+
+    updated: dict[str, str] = {}
     for col in valid_cols:
-        # Check for multi-language inputs from the form (e.g., name_en)
+        existing = row_dict.get(col)
+        col_data: dict[str, Any] = (
+            dict(existing) if isinstance(existing, dict) else {})
+        changed = False
+
         for lang_code in g.available_languages.keys():
             lang_key = f"{col}_{lang_code}"
             if lang_key in data:
                 val = data[lang_key]
                 if col == 'description' and val:
                     val = sanitize_richtext(str(val))
-
                 if val:
-                    g.cursor.execute(
-                        f"""
-                        UPDATE tng.entities
-                           SET {col} = jsonb_set(
-                                         COALESCE({col}, '{{}}'),
-                                         %(path)s,
-                                         %(value)s::jsonb,
-                                         true)
-                         WHERE id = %(config_id)s
-                        """, {
-                            'path': [lang_code],
-                            'value': json.dumps(val),
-                            'config_id': config_id})
+                    col_data[lang_code] = val
                 else:
-                    g.cursor.execute(
-                        f"""
-                        UPDATE tng.entities
-                           SET {col} = COALESCE({col}, '{{}}') - %(key)s
-                         WHERE id = %(config_id)s
-                        """, {
-                            'key': lang_code,
-                            'config_id': config_id})
+                    col_data.pop(lang_code, None)
+                changed = True
 
-        # Fallback for single field update (e.g. from existing forms)
-        # only if no language-specific keys were provided for this column
         if col in data and not any(
                 f"{col}_{l}" in data for l in g.available_languages):
             val = data.get(col, '')
             if col == 'description' and val:
                 val = sanitize_richtext(str(val))
             if val:
-                g.cursor.execute(
-                    f"""
-                    UPDATE tng.entities
-                       SET {col} = jsonb_set(
-                                     COALESCE({col}, '{{}}'),
-                                     %(path)s,
-                                     %(value)s::jsonb,
-                                     true)
-                     WHERE id = %(config_id)s
-                    """, {
-                        'path': [g.language],
-                        'value': json.dumps(val),
-                        'config_id': config_id})
+                col_data[g.language] = val
             else:
-                g.cursor.execute(
-                    f"""
-                    UPDATE tng.entities
-                       SET {col} = COALESCE({col}, '{{}}') - %(key)s
-                     WHERE id = %(config_id)s
-                    """, {
-                        'key': g.language,
-                        'config_id': config_id})
+                col_data.pop(g.language, None)
+            changed = True
+
+        if changed:
+            updated[col] = json.dumps(col_data)
+
+    if updated:
+        set_clauses = [f"{col} = %({col})s::jsonb" for col in updated]
+        g.cursor.execute(
+            f"UPDATE tng.entities SET {', '.join(set_clauses)} "
+            f"WHERE id = %(config_id)s",
+            {**updated, 'config_id': config_id})
 
 
 def update_sort_order(table: str, params: list[dict[str, int]]) -> None:
@@ -425,12 +413,12 @@ def get_licenses() -> Any:
 
 def get_file_licenses() -> dict[str, Any]:
     g.cursor.execute('''
-        SELECT f.filename, fl.license_id, fl.attribution
+        SELECT f.type, f.filename, fl.license_id, fl.attribution
         FROM tng.file_licenses fl
         JOIN tng.files f ON fl.file_id = f.id
     ''')
     return {
-        row['filename']: {
+        f"{row['type']}:{row['filename']}": {
             'license_id': row['license_id'],
             'attribution': row['attribution']}
         for row in g.cursor.fetchall()}
@@ -454,9 +442,15 @@ def delete_license(license_id: int) -> None:
 def update_file_license(
         filename: str,
         license_id: Optional[int],
-        attribution: Optional[str]) -> None:
-    g.cursor.execute(
-        'SELECT id FROM tng.files WHERE filename = %s', (filename,))
+        attribution: Optional[str],
+        file_type: Optional[str] = None) -> None:
+    if file_type:
+        g.cursor.execute(
+            'SELECT id FROM tng.files WHERE filename = %s AND type = %s',
+            (filename, file_type))
+    else:
+        g.cursor.execute(
+            'SELECT id FROM tng.files WHERE filename = %s', (filename,))
     res = g.cursor.fetchone()
     if not res:
         return
@@ -559,8 +553,20 @@ def synchronize_files_with_db(
         'SELECT filename FROM tng.files WHERE type = %s', (file_type,))
     db_filenames = {row['filename'] for row in g.cursor.fetchall()}
 
-    for filename in fs_files - db_filenames:
-        add_file_to_db(filename, file_type, is_default=is_default_source)
+    missing = sorted(fs_files - db_filenames)
+    if missing:
+        params = [
+            {
+                'type': file_type,
+                'filename': name,
+                'is_default': is_default_source}
+            for name in missing]
+        g.cursor.executemany(
+            'INSERT INTO tng.files (type, filename, is_default, is_active) '
+            'VALUES (%(type)s, %(filename)s, %(is_default)s, TRUE) '
+            'ON CONFLICT (type, filename) DO UPDATE '
+            'SET is_active = TRUE, is_default = EXCLUDED.is_default',
+            params)
 
 
 def get_all_logos_from_db() -> list[dict[str, Any]]:

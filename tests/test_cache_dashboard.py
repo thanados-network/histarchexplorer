@@ -17,6 +17,6 @@ def test_dashboard_and_status_endpoint(authenticated_client):
 def test_stale_route_starts_stale_mode(authenticated_client):
     with patch('histarchexplorer.views.admin.start_entity_warmup',
                return_value=True) as start:
-        response = authenticated_client.get('/admin/refresh-stale-entities')
+        response = authenticated_client.post('/admin/refresh-stale-entities')
     assert response.status_code == 302
     assert start.call_args.args[0] == 'stale'

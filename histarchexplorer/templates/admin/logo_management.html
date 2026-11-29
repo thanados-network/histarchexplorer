@@ -42,7 +42,8 @@
                 <p class="card-text small text-muted" style="word-break: break-all;">{{ logo.filename }}</p>
               </div>
               <div class="card-footer bg-transparent border-top-0">
-                <form action="{{ url_for('update_logo_license') }}" method="post" class="mb-2">
+                {% set logo_license = admin_instance.get_file_license('logo', logo.filename) %}
+                <form action="{{ url_for('update_file_license') }}" method="post" class="mb-2">
                   {{ file_license_form.csrf_token }}
                   <input type="hidden" name="active_sidebar" value="sidebar-logo-management">
                   <input type="hidden" name="filename" value="{{ logo.filename }}">
@@ -51,14 +52,14 @@
                     <select name="license_id" class="form-select form-select-sm">
                       <option value="0">{{ _('Select License...') }}</option>
                       {% for license in admin_instance.licenses %}
-                        <option value="{{ license.id }}" {% if admin_instance.file_licenses.get(logo.filename) and admin_instance.file_licenses[logo.filename].license_id == license.id %}selected{% endif %}>
+                        <option value="{{ license.id }}" {% if logo_license and logo_license.license_id == license.id %}selected{% endif %}>
                           {{ license.label }}
                         </option>
                       {% endfor %}
                     </select>
                   </div>
                   <div class="mb-2">
-                    <input type="text" name="attribution" class="form-control form-control-sm" placeholder="{{ _('Attribution (if any)...') }}" value="{{ admin_instance.file_licenses.get(logo.filename).attribution if admin_instance.file_licenses.get(logo.filename) else '' }}">
+                    <input type="text" name="attribution" class="form-control form-control-sm" placeholder="{{ _('Attribution (if any)...') }}" value="{{ logo_license.attribution if logo_license else '' }}">
                   </div>
                   <button type="submit" class="btn btn-sm btn-outline-primary w-100">{{ _('Save License') }}</button>
                 </form>

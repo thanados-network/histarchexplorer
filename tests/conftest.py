@@ -8,6 +8,7 @@ from histarchexplorer.models.user import User
 from tests.base import reset_test_database
 
 app.config.from_pyfile('testing.py')
+app.config['SESSION_COOKIE_SECURE'] = False
 
 
 @pytest.fixture(scope='session', autouse=True)

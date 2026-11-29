@@ -392,7 +392,7 @@ def test_system_refresh_starts_vocabulary_background(
             start.side_effect = result
         else:
             start.return_value = result
-        response = authenticated_client.get('/admin/refresh-system-cache')
+        response = authenticated_client.post('/admin/refresh-system-cache')
     assert response.status_code == 302
     start.assert_called_once_with()
     with authenticated_client.session_transaction() as session:
@@ -406,7 +406,7 @@ def test_system_refresh_requires_manager(client):
     with patch('flask_login.utils._get_user', return_value=user), \
             patch('histarchexplorer.views.admin.start_vocabulary_refresh') \
             as start:
-        response = client.get('/admin/refresh-system-cache')
+        response = client.post('/admin/refresh-system-cache')
     assert response.status_code == 403
     start.assert_not_called()
 

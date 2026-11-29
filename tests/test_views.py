@@ -50,7 +50,7 @@ def test_entities_count(
 
 
 def test_refresh_cache(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/refresh-cache/1')
+    rv = authenticated_client.post('/refresh-cache/1')
     assert rv.status_code == 302
     assert '/entity/1' in rv.location
 
@@ -58,6 +58,7 @@ def test_refresh_cache(authenticated_client: FlaskClient) -> None:
 def test_refresh_cache_error(authenticated_client: FlaskClient) -> None:
     with patch('histarchexplorer.cache.delete_memoized',
                side_effect=Exception("Test Error")):
-        rv = authenticated_client.get('/refresh-cache/1')
+        rv = authenticated_client.post('/refresh-cache/1')
         assert rv.status_code == 500
-        assert b"Test Error" in rv.data
+        assert b"Test Error" not in rv.data
+        assert b"Failed to clear cache." in rv.data

@@ -47,7 +47,7 @@
               <img src="{{ url_for('static', filename='images/licenses/' + license.spdx_id + '.svg') }}" alt="{{ license.spdx_id }}" style="height: 32px;"
                    onerror="this.style.display='none'">
             </td>
-            <td><a href="{{ license.uri }}" target="_blank">{{ license.label }}</a></td>
+            <td><a href="{{ license.uri }}" target="_blank" rel="noopener noreferrer">{{ license.label }}</a></td>
             <td><code>{{ license.spdx_id }}</code></td>
             <td><span class="badge bg-secondary">{{ license.category }}</span></td>
             <td>

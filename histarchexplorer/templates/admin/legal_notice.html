@@ -20,9 +20,7 @@
                         <h5 class="card-title">{{ lang_name }}</h5>
                         <div class="mb-5">
                             <label for="legal-notice-editor-{{ lang_code }}" class="form-label">{{ _('legal notice') | capitalize}}</label>
-                            <textarea id="legal-notice-editor-{{ lang_code }}" name="legal_notice_{{ lang_code }}" class="tinymce-editor">
-                                {{ settings.legal_notice.get(lang_code, '') }}
-                            </textarea>
+                            <textarea id="legal-notice-editor-{{ lang_code }}" name="legal_notice_{{ lang_code }}" class="tinymce-editor">{{ settings.legal_notice.get(lang_code, '') }}</textarea>
                         </div>
                     </div>
                 {% endfor %}

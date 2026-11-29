@@ -77,11 +77,10 @@
                 <i class="bi bi-pencil-square me-2"></i>{{ _('edit')|capitalize }}
               </button>
               <button type="button"
-                      class="btn btn-outline-danger px-4 shadow-sm"
+                      class="btn btn-outline-danger px-4 shadow-sm js-delete-trigger"
                       id='deleteMap{{ map.id }}'
-                      onclick="deleteMap({{ map.id }}, '{{ map.name }}')"
-                      data-bs-toggle="modal"
-                      data-bs-target="#deleteModal">
+                      data-delete-url="{{ url_for('delete_map', map_id=map.id) }}"
+                      data-delete-name="{{ map.name }}">
                 <i class="bi bi-trash me-2"></i>{{ _('delete')|capitalize }}
               </button>
               <button type="button" class="btn btn-secondary px-4 me-2 d-none shadow-sm"

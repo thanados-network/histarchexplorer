@@ -1,5 +1,3 @@
-from datetime import datetime
-import io
 import json
 import os
 import re
@@ -8,9 +6,9 @@ from typing import Any, Optional
 
 from PIL import Image
 import requests
-from flask import (abort, current_app, flash, g, jsonify, redirect,
-                   render_template, request, send_file, send_from_directory,
-                   url_for)
+from flask import (
+    abort, current_app, flash, g, jsonify, redirect, render_template,
+    request, send_file, url_for)
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 from werkzeug import Response
@@ -18,32 +16,27 @@ from werkzeug.utils import secure_filename
 
 from histarchexplorer import app, cache
 from histarchexplorer.api.api_access import ApiAccess
-from histarchexplorer.database.admin import (add_asset_to_db, add_file_to_db,
-                                             add_logo_to_db,
-                                             add_predefined_filter,
-                                             delete_asset_from_db,
-                                             delete_file_from_db,
-                                             delete_logo_from_db,
-                                             delete_predefined_filter,
-                                             rename_asset_in_db,
-                                             rename_file_in_db,
-                                             rename_logo_in_db,
-                                             sanitize_richtext,
-                                             update_predefined_filter,
-                                             update_predefined_filter_order,
-                                             update_sort_order)
+from histarchexplorer.database.admin import (
+    add_file_to_db, add_predefined_filter, delete_file_from_db,
+    delete_predefined_filter, rename_file_in_db, sanitize_richtext,
+    transaction, update_predefined_filter, update_predefined_filter_order,
+    update_sort_order)
 from histarchexplorer.database.map import check_if_map_id_exist
 from histarchexplorer.database.publications import (
     add_publication, delete_publication, get_all_projects, get_publications,
     link_publication_to_entities, update_publication)
 from histarchexplorer.database.settings import save_settings
-from histarchexplorer.forms.admin import (FileDeleteForm, FileLicenseForm,
-                                          FileRenameForm, FileUploadForm,
-                                          GeneralSettingsForm, LicenseForm,
-                                          MapForm)
+from histarchexplorer.forms.admin import (
+    FileDeleteForm, FileLicenseForm, FileRenameForm, FileUploadForm,
+    GeneralSettingsForm, LicenseForm, MapForm)
 from histarchexplorer.models.admin import Admin
 from histarchexplorer.models.settings import (
     parse_vocabulary_ids, validate_vocabulary_filters)
+from histarchexplorer.services.admin_database import (
+    create_db_backup, reset_database, restore_db_backup)
+from histarchexplorer.services.admin_files import (
+    FILE_TYPE_CONFIG, is_allowed_upload, is_safe_svg, is_valid_hex_color,
+    is_valid_http_url, sanitize_icon_value, send_uploaded_file)
 from histarchexplorer.services.entity_cache import (
     entity_job, get_cache_statistics, start_entity_warmup)
 from histarchexplorer.services.vocabulary_cache import (
@@ -51,47 +44,19 @@ from histarchexplorer.services.vocabulary_cache import (
 from histarchexplorer.utils.doi import fetch_doi_metadata
 from histarchexplorer.utils.view_util import flatten_case_studies
 
-ALLOWED_IMAGE_EXTENSIONS = {
-    '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico'}
-BLOCKED_UPLOAD_EXTENSIONS = {
-    '.html', '.htm', '.xhtml', '.js', '.mjs', '.php', '.py', '.sh',
-    '.exe', '.bat', '.cmd', '.dll', '.so', '.jsp', '.asp', '.aspx', '.cgi'}
-
-
-def _sanitize_icon_value(value: Optional[str]) -> str:
-    """Strip unsafe HTML/attribute characters from icon class or filename."""
-    if not value:
-        return ''
-    return re.sub(r'[<>"\']', '', value).strip()
-
-
-def _is_allowed_upload(filename: str, file_type: str) -> bool:
-    """Check whether filename has an allowed extension for file_type."""
-    if not filename:
-        return False
-    ext = os.path.splitext(filename)[1].lower()
-    if ext in BLOCKED_UPLOAD_EXTENSIONS:
-        return False
-    if file_type in {'logo', 'team', 'icon'}:
-        return ext in ALLOWED_IMAGE_EXTENSIONS
-    if file_type == 'asset':
-        return bool(ext) and ext not in BLOCKED_UPLOAD_EXTENSIONS
-    return False
-
-
-def _is_safe_svg(file_storage: Any) -> bool:
-    """Reject SVG uploads containing embedded scripts or event handlers."""
-    pos = file_storage.stream.tell()
-    content = file_storage.stream.read()
-    file_storage.stream.seek(pos)
-    if isinstance(content, str):
-        content = content.encode('utf-8', errors='ignore')
-    lower = content.lower()
-    if b'<script' in lower or b'javascript:' in lower:
-        return False
-    if re.search(rb'\bon\w+\s*=', lower):
-        return False
-    return True
+_SIDEBAR_TABS = frozenset({
+    'sidebar-maps', 'sidebar-index-page-options', 'sidebar-database',
+    'sidebar-cache-options', 'sidebar-content-group',
+    'sidebar-logo-management', 'sidebar-icon-management',
+    'sidebar-menu-management', 'sidebar-footer-content',
+    'sidebar-file-management-group', 'sidebar-assets',
+    'sidebar-legal-notice', 'sidebar-licenses', 'sidebar-team',
+    'sidebar-about-publications', 'sidebar-projects-content',
+    'sidebar-stakeholders-content', 'sidebar-colors',
+    'sidebar-type-divisions', 'sidebar-visibility-settings',
+    'sidebar-vocabulary-settings', 'sidebar-general-settings-group',
+    'sidebar-about-content', 'sidebar-outcome', 'sidebar-search-content',
+    'sidebar-external-identifiers', 'sidebar-predefined-filters'})
 
 
 def check_manager_user() -> None:
@@ -99,9 +64,88 @@ def check_manager_user() -> None:
         abort(403)
 
 
+def check_admin_user() -> None:
+    if current_user.group != 'admin':
+        abort(403)
+
+
 def _redirect_to_admin_tab(default_tab: str) -> Response:
     tab = request.form.get('active_sidebar', default_tab)
     return redirect(url_for('admin', tab=tab))
+
+
+def _sync_external_identifiers() -> None:
+    """Synchronize external reference systems from OpenAtlas."""
+    try:
+        before_sync = json.dumps(
+            g.settings.external_identifiers, sort_keys=True)
+        api_res = ApiAccess.get_table_rows(
+            classes=['reference_system'],
+            table_columns=['name', 'description'])
+
+        g.openatlas_cursor.execute(
+            '''
+            SELECT entity_id, resolver_url, website_url
+            FROM web.reference_system''')
+        db_rows = g.openatlas_cursor.fetchall()
+        url_lookup = {
+            str(r['entity_id']): {
+                'resolver_url': r['resolver_url'],
+                'website_url': r['website_url']}
+            for r in db_rows}
+
+        oa_ids = set()
+        for row in api_res.get('results', []):
+            checkbox_str, name, _desc = row[0], row[1], row[2]
+            match = re.search(r'value="(\d+)"', checkbox_str)
+            if match:
+                sys_id = match.group(1)
+                oa_ids.add(sys_id)
+                urls = url_lookup.get(sys_id, {})
+                entry = g.settings.external_identifiers.get(sys_id)
+                if entry is None:
+                    g.settings.external_identifiers[sys_id] = {
+                        'name': name,
+                        'resolver_url': urls.get('resolver_url') or '',
+                        'website_url': urls.get('website_url') or '',
+                        'description': '',
+                        'disabled': False,
+                        'icon_type': '',
+                        'icon_value': '',
+                        'is_missing': False}
+                else:
+                    entry.update({
+                        'name': name,
+                        'resolver_url': urls.get('resolver_url') or '',
+                        'website_url': urls.get('website_url') or '',
+                        'is_missing': False})
+
+        for sys_id in list(g.settings.external_identifiers.keys()):
+            if sys_id not in oa_ids:
+                g.settings.external_identifiers[sys_id]['is_missing'] = True
+
+        after_sync = json.dumps(
+            g.settings.external_identifiers, sort_keys=True)
+        if after_sync != before_sync:
+            save_settings(
+                'external_identifiers', g.settings.external_identifiers)
+    except Exception as exc:
+        app.logger.error("Failed to sync external identifiers: %s", exc)
+
+
+def _build_general_settings_form() -> GeneralSettingsForm:
+    all_languages = app.config.get('LANGUAGES', {})
+    gen_form = GeneralSettingsForm()
+    gen_form.selectedLanguages.choices = list(all_languages.items())
+    gen_form.preferredLanguage.choices = [
+        (code, name) for code, name in all_languages.items()
+        if code in g.settings.selected_languages]
+    gen_form.darkMode.data = g.settings.darkmode
+    gen_form.languageSelection.data = g.settings.language_selector
+    gen_form.accessRestriction.data = g.settings.access_restriction
+    gen_form.selectedLanguages.data = g.settings.selected_languages
+    gen_form.preferredLanguage.data = g.settings.preferred_language
+    return gen_form
 
 
 @app.route('/admin/')
@@ -115,7 +159,6 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
          'id': g.config_classes['main-project']},
         {'label': _('projects'), 'target': 'nav-projects',
          'id': g.config_classes['project']}]
-
     stakeholder_tabs = [
         {'label': _('persons'), 'target': 'nav-persons',
          'id': g.config_classes['person']},
@@ -123,49 +166,22 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
          'id': g.config_classes['institution']},
         {'label': _('attributes'), 'target': 'nav-attributes',
          'id': g.config_classes['attribute']}]
-
     all_tabs = project_tabs + stakeholder_tabs
 
-    # Determine which main sidebar section should be active
-    active_main_sidebar_id = 'sidebar-general-settings-group'  # Default
-
+    active_main_sidebar_id = 'sidebar-general-settings-group'
     if tab:
         if any(t['target'] == tab for t in project_tabs):
             active_main_sidebar_id = 'sidebar-projects-content'
         elif any(t['target'] == tab for t in stakeholder_tabs):
             active_main_sidebar_id = 'sidebar-stakeholders-content'
-        else:
-            match tab:
-                case (
-                        'sidebar-maps' | 'sidebar-index-page-options' |
-                        'sidebar-database' | 'sidebar-cache-options' |
-                        'sidebar-content-group' | 'sidebar-logo-management' |
-                        'sidebar-icon-management' |
-                        'sidebar-menu-management' | 'sidebar-footer-content' |
-                        'sidebar-file-management-group' | 'sidebar-assets' |
-                        'sidebar-legal-notice' | 'sidebar-licenses' |
-                        'sidebar-team' | 'sidebar-about-publications' |
-                        'sidebar-projects-content' |
-                        'sidebar-stakeholders-content' |
-                        'sidebar-colors' | 'sidebar-type-divisions' |
-                        'sidebar-visibility-settings' |
-                        'sidebar-vocabulary-settings' |
-                        'sidebar-general-settings-group' |
-                        'sidebar-about-content' |
-                        'sidebar-outcome' | 'sidebar-search-content' |
-                        'sidebar-external-identifiers' |
-                        'sidebar-predefined-filters'):
-                    active_main_sidebar_id = tab
-
-                case _:
-                    pass
+        elif tab in _SIDEBAR_TABS:
+            active_main_sidebar_id = tab
 
     any_active_tab = False
     for tab_item in all_tabs:
         tab_item['is_active'] = tab_item['target'] == tab
         if tab_item['is_active']:
             any_active_tab = True
-
     if not any_active_tab:
         if active_main_sidebar_id == 'sidebar-projects-content':
             project_tabs[0]['is_active'] = True
@@ -176,96 +192,23 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
     try:
         case_study_children = flatten_case_studies(
             ApiAccess.get_case_studies())
-    except (requests.RequestException, ValueError) as e:
-        app.logger.error('Error loading case studies from API: %s', e)
+    except (requests.RequestException, ValueError) as exc:
+        app.logger.error('Error loading case studies from API: %s', exc)
+
+    raw_counts: dict[str, int] = {}
+    try:
+        raw_counts = ApiAccess.get_entities_count_by_case_studies()
+    except (requests.RequestException, ValueError) as exc:
+        app.logger.error('Error loading class counts from API: %s', exc)
+
+    if active_main_sidebar_id == 'sidebar-external-identifiers':
+        _sync_external_identifiers()
 
     admin_instance = Admin()
-    all_logos = admin_instance.logos_with_ids
-    all_team = admin_instance.teams_with_ids
-    all_assets = admin_instance.assets_with_ids
-    selected_footer_logos = g.settings.footer_logos
-
-    all_languages = app.config.get('LANGUAGES', {})
-    gen_form = GeneralSettingsForm()
-    gen_form.selectedLanguages.choices = [
-        (code, name) for code, name in all_languages.items()]
-    gen_form.preferredLanguage.choices = [
-        (code, name) for code, name in all_languages.items()
-        if code in g.settings.selected_languages]
-
-    # Pre-fill
-    gen_form.darkMode.data = g.settings.darkmode
-    gen_form.languageSelection.data = g.settings.language_selector
-    gen_form.accessRestriction.data = g.settings.access_restriction
-    gen_form.selectedLanguages.data = g.settings.selected_languages
-    gen_form.preferredLanguage.data = g.settings.preferred_language
-
-    license_form = LicenseForm()
     file_license_form = FileLicenseForm()
     file_license_form.license_id.choices = [
-        (l['id'], l['label']) for l in admin_instance.licenses]
-    file_license_form.license_id.choices.insert(
-        0, (0, _('Select License...')))
-
-    # Synchronize external identifiers settings with OpenAtlas when needed
-    if (active_main_sidebar_id == 'sidebar-external-identifiers'
-            or not g.settings.external_identifiers):
-        try:
-            before_sync = json.dumps(
-                g.settings.external_identifiers, sort_keys=True)
-            api_res = ApiAccess.get_table_rows(
-                classes=['reference_system'],
-                table_columns=['name', 'description'])
-
-            g.openatlas_cursor.execute(
-                '''
-                SELECT entity_id, resolver_url, website_url
-                FROM web.reference_system''')
-            db_rows = g.openatlas_cursor.fetchall()
-            url_lookup = {
-                str(r['entity_id']): {
-                    'resolver_url': r['resolver_url'],
-                    'website_url': r['website_url']}
-                for r in db_rows}
-
-            oa_ids = set()
-            for row in api_res.get('results', []):
-                checkbox_str, name, _desc = row[0], row[1], row[2]
-                match = re.search(r'value="(\d+)"', checkbox_str)
-                if match:
-                    sys_id = match.group(1)
-                    oa_ids.add(sys_id)
-                    urls = url_lookup.get(sys_id, {})
-
-                    if sys_id not in g.settings.external_identifiers:
-                        g.settings.external_identifiers[sys_id] = {
-                            'name': name,
-                            'resolver_url': urls.get('resolver_url') or '',
-                            'website_url': urls.get('website_url') or '',
-                            'description': '',
-                            'disabled': False,
-                            'icon_type': '',
-                            'icon_value': '',
-                            'is_missing': False}
-                    else:
-                        g.settings.external_identifiers[sys_id].update({
-                            'name': name,
-                            'resolver_url': urls.get('resolver_url') or '',
-                            'website_url': urls.get('website_url') or '',
-                            'is_missing': False})
-
-            for sys_id in list(g.settings.external_identifiers.keys()):
-                if sys_id not in oa_ids:
-                    g.settings.external_identifiers[sys_id][
-                        'is_missing'] = True
-
-            after_sync = json.dumps(
-                g.settings.external_identifiers, sort_keys=True)
-            if after_sync != before_sync:
-                save_settings(
-                    'external_identifiers', g.settings.external_identifiers)
-        except Exception as e:
-            app.logger.error("Failed to sync external identifiers: %s", e)
+        (lic['id'], lic['label']) for lic in admin_instance.licenses]
+    file_license_form.license_id.choices.insert(0, (0, _('Select License...')))
 
     return render_template(
         "admin.html",
@@ -277,8 +220,7 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
         tabs=all_tabs,
         admin_instance=admin_instance,
         processed_entities_by_tab=admin_instance.process_entities_by_tab(
-            all_tabs,
-            entry),
+            all_tabs, entry),
         processed_links_by_entity=admin_instance.process_links_by_entity(),
         processed_properties_by_tab=admin_instance.process_properties_by_tab(
             all_tabs),
@@ -286,25 +228,24 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
         processed_target_nodes=admin_instance.process_target_nodes(),
         maps=Admin.get_maps(),
         settings=g.settings,
-        all_languages=all_languages,
+        all_languages=app.config.get('LANGUAGES', {}),
         class_items={
-            k: v for k, v in
-            ApiAccess.get_entities_count_by_case_studies().items()
+            k: v for k, v in raw_counts.items()
             if k not in app.config['CLASSES_TO_SKIP']},
         shown_classes=g.settings.shown_classes,
         hidden_classes=g.settings.hidden_classes,
         case_study_children=case_study_children,
         active_main_sidebar_id=active_main_sidebar_id,
         licenses=admin_instance.licenses,
-        all_logos=all_logos,
-        all_team=all_team,
-        all_assets=all_assets,
+        all_logos=admin_instance.logos_with_ids,
+        all_team=admin_instance.teams_with_ids,
+        all_assets=admin_instance.assets_with_ids,
         all_publications=get_publications(),
         all_projects=get_all_projects(),
-        selected_footer_logos=selected_footer_logos,
+        selected_footer_logos=g.settings.footer_logos,
         map_form=MapForm(),
-        general_settings_form=gen_form,
-        license_form=license_form,
+        general_settings_form=_build_general_settings_form(),
+        license_form=LicenseForm(),
         file_upload_form=FileUploadForm(),
         file_license_form=file_license_form,
         file_rename_form=FileRenameForm(),
@@ -324,10 +265,16 @@ def _predefined_filter_data() -> dict[str, str | None]:
     else:
         type_ids_list = []
 
+    try:
+        case_study_ids = [
+            int(value) for value in request.form.getlist('case_study_ids')]
+    except ValueError as error:
+        raise ValueError(
+            _('Case study IDs must be integers.')) from error
+
     date_keys = ('begin_from', 'begin_to', 'end_from', 'end_to')
     parameters: dict[str, object] = {
-        'case_study_ids': [
-            int(value) for value in request.form.getlist('case_study_ids')],
+        'case_study_ids': case_study_ids,
         'type_ids': type_ids_list,
         'include_subtypes': request.form.get('include_subtypes') == 'on',
         'classes': request.form.getlist('classes'),
@@ -350,7 +297,8 @@ def _predefined_filter_data() -> dict[str, str | None]:
         raise ValueError(_('A label is required in at least one language.'))
 
     icon_type = request.form.get('icon_type', '')
-    icon_value = _sanitize_icon_value(request.form.get('icon_value', ''))
+    icon_value = sanitize_icon_value(
+        request.form.get('icon_value', ''), icon_type)
     icon = None
     if icon_type == 'css' and icon_value:
         icon = {'type': 'css', 'value': icon_value}
@@ -422,8 +370,8 @@ def update_type_divisions() -> Response:
     check_manager_user()
     new_type_divisions = {}
     indices = {
-        key.split('_')[-1] for key in request.form if
-        key.startswith('label_')}
+        key.split('_')[-1] for key in request.form
+        if key.startswith('label_')}
     for index in indices:
         label = request.form.get(f'label_{index}')
         if not label:
@@ -438,18 +386,19 @@ def update_type_divisions() -> Response:
                 'comma-separated integers.', label=label), 'danger')
             return _redirect_to_admin_tab('sidebar-type-divisions')
 
+        icon_type = request.form.get(f'icon_type_{index}') or ''
         new_type_divisions[label] = {
-            'icon_type': request.form.get(f'icon_type_{index}'),
-            'icon_value': _sanitize_icon_value(
-                request.form.get(f'icon_value_{index}')),
+            'icon_type': icon_type,
+            'icon_value': sanitize_icon_value(
+                request.form.get(f'icon_value_{index}'), icon_type),
             'ids': ids}
 
     g.settings.type_divisions = new_type_divisions
     try:
         g.settings.save_to_db()
         flash(_('Type divisions updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update type divisions: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update type divisions: %s", exc)
         flash(_('Error updating type divisions'), 'error')
 
     return _redirect_to_admin_tab('sidebar-type-divisions')
@@ -463,14 +412,13 @@ def update_external_identifiers() -> Response:
 
     for sys_id, current_data in g.settings.external_identifiers.items():
         if current_data.get('is_missing'):
-            present_key = f'present_{sys_id}'
-            if present_key not in request.form:
+            if f'present_{sys_id}' not in request.form:
                 continue
 
         disabled = request.form.get(f'disabled_{sys_id}') == 'on'
         icon_type = request.form.get(f'icon_type_{sys_id}', '')
-        icon_value = _sanitize_icon_value(
-            request.form.get(f'icon_value_{sys_id}', ''))
+        icon_value = sanitize_icon_value(
+            request.form.get(f'icon_value_{sys_id}', ''), icon_type)
         description = request.form.get(f'description_{sys_id}', '').strip()
 
         new_external_identifiers[sys_id] = {
@@ -487,8 +435,8 @@ def update_external_identifiers() -> Response:
     try:
         g.settings.save_to_db()
         flash(_('External identifiers updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update external identifiers: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update external identifiers: %s", exc)
         flash(_('Error updating external identifiers'), 'error')
 
     return _redirect_to_admin_tab('sidebar-external-identifiers')
@@ -501,14 +449,17 @@ def update_entity_colors() -> Response:
     colors = {}
     for key, value in request.form.items():
         if key.startswith('entity_colors-'):
-            entity_type = key.split('-')[1]
-            colors[entity_type] = value
+            entity_type = key.split('-', 1)[1]
+            if not is_valid_hex_color(value):
+                flash(_('Invalid HEX code.'), 'danger')
+                return _redirect_to_admin_tab('sidebar-colors')
+            colors[entity_type] = value.strip()
     g.settings.entity_colors = colors
     try:
         g.settings.save_to_db()
         flash(_('Entity colors updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update entity colors: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update entity colors: %s", exc)
         flash(_('Error updating entity colors'), 'error')
     return _redirect_to_admin_tab('sidebar-colors')
 
@@ -518,15 +469,14 @@ def update_entity_colors() -> Response:
 def add_available_color() -> Response:
     check_manager_user()
     new_color = request.form.get('new_color')
-    if (new_color and re.match(
-            r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$', new_color)):
+    if new_color and is_valid_hex_color(new_color):
         if new_color not in g.settings.available_colors:
             g.settings.available_colors.append(new_color)
             try:
                 g.settings.save_to_db()
                 flash(_('Color added successfully.'), 'success')
-            except Exception as e:
-                app.logger.error("Failed to add color: %s", e)
+            except Exception as exc:
+                app.logger.error("Failed to add color: %s", exc)
                 flash(_('Error adding color'), 'error')
         else:
             flash(_('Color already exists.'), 'warning')
@@ -545,8 +495,8 @@ def delete_available_color() -> Response:
         try:
             g.settings.save_to_db()
             flash(_('Color deleted successfully.'), 'success')
-        except Exception as e:
-            app.logger.error("Failed to delete color: %s", e)
+        except Exception as exc:
+            app.logger.error("Failed to delete color: %s", exc)
             flash(_('Error deleting color'), 'error')
     return _redirect_to_admin_tab('sidebar-colors')
 
@@ -559,16 +509,14 @@ def update_menu_management() -> Response:
     for item_key in g.settings.menu_management.keys():
         menu_data[item_key] = {
             'show': request.form.get(f'show_{item_key}') == 'on',
-            'page_type': request.form.get(f'page_type_{item_key}', 'default')
-        }
+            'page_type': request.form.get(f'page_type_{item_key}', 'default')}
 
     g.settings.menu_management = menu_data
-
     try:
         g.settings.save_to_db()
         flash(_('Menu settings updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update menu settings: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update menu settings: %s", exc)
         flash(_('Error updating menu settings'), 'error')
 
     return _redirect_to_admin_tab('sidebar-menu-management')
@@ -613,127 +561,14 @@ def update_legal_notice() -> Response:
             sanitize_richtext(raw_html) if raw_html else '')
 
     g.settings.legal_notice = legal_notice_data
-
     try:
         g.settings.save_to_db()
         flash(_('Legal notice updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update legal notice: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update legal notice: %s", exc)
         flash(_('Error updating settings'), 'error')
 
     return _redirect_to_admin_tab('sidebar-legal-notice')
-
-
-@app.route('/admin/upload_logo', methods=['POST'])
-@login_required
-def upload_logo() -> Response:
-    check_manager_user()
-    if 'logo_file' not in request.files:
-        flash(_('No file part'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    file = request.files['logo_file']
-    if not file.filename:
-        flash(_('No selected file'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    if file and file.filename:
-        filename = secure_filename(file.filename)
-        if not _is_allowed_upload(filename, 'logo'):
-            flash(_('Invalid file type for logo.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-logo-management')
-        if filename.lower().endswith('.svg') and not _is_safe_svg(file):
-            flash(_('Unsafe SVG content detected.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-logo-management')
-
-        upload_path = os.path.join(app.root_path, '..', 'uploads', 'logos')
-        os.makedirs(upload_path, exist_ok=True)
-        file.save(os.path.join(upload_path, filename))
-        add_logo_to_db(filename, is_default=False)
-        flash(_('Logo "%(name)s" uploaded successfully.', name=filename),
-              'success')
-
-    return _redirect_to_admin_tab('sidebar-logo-management')
-
-
-@app.route('/admin/rename_logo', methods=['POST'])
-@login_required
-def rename_logo() -> Response:
-    check_manager_user()
-    old_name = request.form.get('old_name')
-    new_name = request.form.get('new_name')
-
-    if not old_name or not new_name:
-        flash(_('Invalid request for renaming.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    safe_old = secure_filename(old_name)
-    safe_new = secure_filename(new_name)
-    if not safe_old or not safe_new or not _is_allowed_upload(
-            safe_new, 'logo'):
-        flash(_('Invalid filename or extension.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    static_folder = app.static_folder or ''
-    static_path = os.path.join(static_folder, 'images', 'logos')
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'logos')
-
-    old_filepath_static = os.path.join(static_path, safe_old)
-    old_filepath_uploads = os.path.join(uploads_path, safe_old)
-
-    if os.path.exists(old_filepath_static):
-        flash(_('Cannot rename default logos.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-    if os.path.exists(old_filepath_uploads):
-        old_filepath = old_filepath_uploads
-        new_filepath = os.path.join(uploads_path, safe_new)
-    else:
-        flash(_('Original file not found.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    if os.path.exists(new_filepath):
-        flash(_('A file with the new name already exists.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    try:
-        os.rename(old_filepath, new_filepath)
-        rename_logo_in_db(safe_old, safe_new)
-        flash(_('Logo renamed from "%(old)s" to "%(new)s".', old=safe_old,
-                new=safe_new), 'success')
-    except OSError as e:
-        flash(_('Error renaming file: %(error)s', error=e), 'danger')
-
-    return _redirect_to_admin_tab('sidebar-logo-management')
-
-
-@app.route('/admin/delete_logo', methods=['POST'])
-@login_required
-def delete_logo() -> Response:
-    check_manager_user()
-    filename = request.form.get('filename')
-    if not filename:
-        flash(_('No filename specified for deletion.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    safe_name = secure_filename(filename)
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'logos')
-    filepath_uploads = os.path.join(uploads_path, safe_name)
-
-    if os.path.exists(filepath_uploads):
-        try:
-            os.remove(filepath_uploads)
-            delete_logo_from_db(safe_name)
-            flash(_('Logo "%(name)s" deleted successfully.', name=safe_name),
-                  'success')
-        except OSError as e:
-            flash(_('Error deleting file: %(error)s', error=e), 'danger')
-    else:
-        delete_logo_from_db(safe_name)
-        flash(
-            _('Default logo "%(name)s" deactivated.', name=safe_name),
-            'success')
-
-    return _redirect_to_admin_tab('sidebar-logo-management')
 
 
 @app.route('/admin/set_main_logo', methods=['POST'])
@@ -749,8 +584,8 @@ def set_main_logo() -> Response:
     try:
         g.settings.save_to_db()
         flash(_('Main logo updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to set main logo: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to set main logo: %s", exc)
         flash(_('Error updating settings'), 'error')
 
     return _redirect_to_admin_tab('sidebar-logo-management')
@@ -786,9 +621,9 @@ def set_favicon() -> Response:
         with Image.open(logo_path) as img:
             img.save(favicon_path, 'ICO', sizes=[(32, 32)])
         flash(_('Favicon updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to set favicon: %s", e)
-        flash(_('Error creating favicon: %(error)s', error=str(e)), 'danger')
+    except Exception as exc:
+        app.logger.error("Failed to set favicon: %s", exc)
+        flash(_('Error creating favicon.'), 'danger')
 
     return _redirect_to_admin_tab('sidebar-logo-management')
 
@@ -797,22 +632,27 @@ def set_favicon() -> Response:
 @login_required
 def update_footer_content() -> Response:
     check_manager_user()
-    selected_logo_ids = [
-        int(logo_id) for logo_id in request.form.getlist('footer_logos')]
-    ordered_logo_ids_str = request.form.get('footer_logo_order')
+    try:
+        selected_logo_ids = [
+            int(logo_id) for logo_id in request.form.getlist('footer_logos')]
+    except ValueError:
+        flash(_('Invalid logo ID format.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-footer-content')
 
+    ordered_logo_ids_str = request.form.get('footer_logo_order')
     if ordered_logo_ids_str:
         try:
             ordered_logo_ids = json.loads(ordered_logo_ids_str)
-            # Ensure all selected logos are in the ordered list
+            if not isinstance(ordered_logo_ids, list):
+                raise ValueError
             final_logo_ids = [
-                int(id) for id in ordered_logo_ids
-                if int(id) in selected_logo_ids]
+                int(lid) for lid in ordered_logo_ids
+                if int(lid) in selected_logo_ids]
             for logo_id in selected_logo_ids:
                 if logo_id not in final_logo_ids:
                     final_logo_ids.append(logo_id)
             g.settings.footer_logos = final_logo_ids
-        except json.JSONDecodeError:
+        except (ValueError, TypeError, json.JSONDecodeError):
             g.settings.footer_logos = selected_logo_ids
     else:
         g.settings.footer_logos = selected_logo_ids
@@ -820,8 +660,8 @@ def update_footer_content() -> Response:
     try:
         g.settings.save_to_db()
         flash(_('Footer logos updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update footer logos: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update footer logos: %s", exc)
         flash(_('Error updating footer logos'), 'error')
 
     return _redirect_to_admin_tab('sidebar-footer-content')
@@ -855,87 +695,35 @@ def delete_license(license_id: int) -> Response:
     return _redirect_to_admin_tab('sidebar-licenses')
 
 
-@app.route('/admin/update_logo_license', methods=['POST'])
-@login_required
-def update_logo_license() -> Response:
-    check_manager_user()
-
-    admin_instance = Admin()
-    form = FileLicenseForm()
-    form.license_id.choices = [
-        (l['id'], l['label']) for l in admin_instance.licenses]
-    form.license_id.choices.insert(0, (0, _('Select License...')))
-
-    if not form.validate_on_submit():
-        for field, errors in form.errors.items():
-            for error in errors:
-                flash(f"{getattr(form, field).label.text}: {error}", 'danger')
-        return _redirect_to_admin_tab('sidebar-logo-management')
-
-    filename = form.filename.data or ''
-    license_id = form.license_id.data
-    attribution = form.attribution.data
-
-    admin_instance.update_file_license(filename, license_id, attribution)
-
-    flash(_('Logo license updated successfully.'), 'success')
-    return _redirect_to_admin_tab('sidebar-logo-management')
-
-
 @app.route('/admin/backup_db')
 @login_required
 def backup_db() -> Response:
-    check_manager_user()
-    filepath = ''
+    check_admin_user()
     try:
-        db_name = current_app.config['DATABASE_NAME']
-        db_user = current_app.config['DATABASE_USER']
-        db_pass = current_app.config['DATABASE_PASS']
-        db_host = current_app.config['DATABASE_HOST']
-        db_port = str(current_app.config['DATABASE_PORT'])
+        filepath, download_name = create_db_backup(current_app.config)
+        response = send_file(
+            filepath,
+            as_attachment=True,
+            download_name=download_name,
+            mimetype='application/octet-stream')
 
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        filename = f'backup_{db_name}_{timestamp}.sql'
-        filepath = os.path.join('/tmp', filename)
+        @response.call_on_close
+        def _cleanup_backup() -> None:
+            if os.path.exists(filepath):
+                try:
+                    os.remove(filepath)
+                except OSError:
+                    pass
 
-        env = os.environ.copy()
-        env['PGPASSWORD'] = db_pass
-
-        command = [
-            'pg_dump',
-            '-U', db_user,
-            '-h', db_host,
-            '-p', db_port,
-            '-d', db_name,
-            '-n', 'tng',
-            '-f', filepath,
-            '--clean',
-            '--if-exists']
-
-        subprocess.run(
-            command,
-            env=env,
-            check=True,
-            capture_output=True,
-            text=True)
-
-        with open(filepath, 'rb') as dump_file:
-            buf = io.BytesIO(dump_file.read())
-        return send_file(buf, as_attachment=True, download_name=filename)
-
-    except subprocess.CalledProcessError as e:
-        app.logger.error("Database backup failed: %s", e.stderr)
+        return response
+    except subprocess.CalledProcessError as exc:
+        app.logger.error("Database backup failed: %s", exc.stderr)
         flash(_('Database backup failed. Check logs for details.'), 'danger')
-    except Exception as e:
-        app.logger.error("An unexpected error occurred during backup: %s", e)
-        flash(_('An unexpected error occurred. Check logs for details.'),
-              'danger')
-    finally:
-        if filepath and os.path.exists(filepath):
-            try:
-                os.remove(filepath)
-            except OSError:
-                pass
+    except Exception as exc:
+        app.logger.error("Unexpected error during backup: %s", exc)
+        flash(
+            _('An unexpected error occurred. Check logs for details.'),
+            'danger')
 
     return _redirect_to_admin_tab('sidebar-database')
 
@@ -943,7 +731,7 @@ def backup_db() -> Response:
 @app.route('/admin/restore_db', methods=['POST'])
 @login_required
 def restore_db() -> Response:
-    check_manager_user()
+    check_admin_user()
     if 'sql_file' not in request.files:
         flash(_('No file part'), 'danger')
         return _redirect_to_admin_tab('sidebar-database')
@@ -953,93 +741,25 @@ def restore_db() -> Response:
         flash(_('No selected file'), 'danger')
         return _redirect_to_admin_tab('sidebar-database')
 
-    if file and file.filename.endswith('.sql'):
-        filepath = ''
-        try:
-            db_name = current_app.config['DATABASE_NAME']
-            db_user = current_app.config['DATABASE_USER']
-            db_pass = current_app.config['DATABASE_PASS']
-            db_host = current_app.config['DATABASE_HOST']
-            db_port = str(current_app.config['DATABASE_PORT'])
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', str(db_user)):
-                raise ValueError('Invalid database user identifier')
-
-            filename = secure_filename(file.filename)
-            filepath = os.path.join('/tmp', filename)
-            file.save(filepath)
-
-            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
-                sql_content = f.read()
-            if re.search(
-                    r'(?m)^\s*\\(?:!|copy\b|include\b|i\b|ir\b|o\b)',
-                    sql_content):
-                flash(_('Unsafe SQL meta-commands detected.'), 'danger')
-                return _redirect_to_admin_tab('sidebar-database')
-
-            env = os.environ.copy()
-            env['PGPASSWORD'] = db_pass
-
-            psql_command = [
-                'psql',
-                '-v', 'ON_ERROR_STOP=1',
-                '-U', db_user,
-                '-h', db_host,
-                '-p', db_port,
-                '-d', db_name,
-                '-c', 'DROP SCHEMA IF EXISTS tng CASCADE;',
-                '-c', 'CREATE SCHEMA tng;',
-                '-c', f'ALTER SCHEMA tng OWNER TO "{db_user}";']
-
-            subprocess.run(
-                psql_command,
-                env=env,
-                check=True,
-                capture_output=True,
-                text=True)
-
-            restore_command = [
-                'psql',
-                '-v', 'ON_ERROR_STOP=1',
-                '--single-transaction',
-                '-U', db_user,
-                '-h', db_host,
-                '-p', db_port,
-                '-d', db_name,
-                '-f', filepath]
-
-            subprocess.run(
-                restore_command,
-                env=env,
-                check=True,
-                capture_output=True,
-                text=True)
-
-            flash(_('Database restored successfully.'), 'success')
-
-        except subprocess.CalledProcessError as e:
-            app.logger.error("Database restore failed: %s", e.stderr)
-            flash(_('Database restore failed. Check logs for details.'),
-                  'danger')
-        except Exception as e:
-            app.logger.error(
-                "An unexpected error occurred during restore: %s", e)
-            flash(_('An unexpected error occurred. Check logs for details.'),
-                  'danger')
-        finally:
-            if filepath and os.path.exists(filepath):
-                try:
-                    os.remove(filepath)
-                except OSError:
-                    pass
-    else:
-        flash(_('Invalid file type. Please upload a .sql file.'), 'danger')
+    try:
+        restore_db_backup(file, current_app.config)
+        flash(_('Database restored successfully.'), 'success')
+    except ValueError:
+        flash(_('Invalid dump file. Please upload a .dump backup.'), 'danger')
+    except subprocess.CalledProcessError as exc:
+        app.logger.error("Database restore failed: %s", exc.stderr)
+        flash(_('Database restore failed. Check logs for details.'), 'danger')
+    except Exception as exc:
+        app.logger.error("Unexpected error during restore: %s", exc)
+        flash(
+            _('An unexpected error occurred. Check logs for details.'),
+            'danger')
 
     return _redirect_to_admin_tab('sidebar-database')
 
 
 @app.route(
-    '/admin/delete_link/<int:link_id>/<tab>/<entry>',
-    methods=['POST', 'GET'])
+    '/admin/delete_link/<int:link_id>/<tab>/<entry>', methods=['POST'])
 @login_required
 def delete_link(link_id: int, tab: str, entry: str) -> Response:
     check_manager_user()
@@ -1048,17 +768,16 @@ def delete_link(link_id: int, tab: str, entry: str) -> Response:
     return redirect(url_for('admin', tab=tab, entry=entry))
 
 
-@app.route('/admin/add_link/', methods=['POST', 'GET'])
+@app.route('/admin/add_link/', methods=['POST'])
 @login_required
 def add_link() -> Response:
     check_manager_user()
-
     try:
         params = {
-            'domain': request.values.get('domain', type=int),
-            'range': request.values.get('range', type=int),
-            'prop': request.values.get('property', type=int),
-            'role': request.values.get('role', default=0, type=int),
+            'domain': request.form.get('domain', type=int),
+            'range': request.form.get('range', type=int),
+            'prop': request.form.get('property', type=int),
+            'role': request.form.get('role', default=0, type=int),
             'sortorder': Admin.check_sortorder()}
 
         if all(v is not None for v in [
@@ -1067,16 +786,15 @@ def add_link() -> Response:
             flash(_('Link added successfully'), 'success')
         else:
             raise ValueError("Missing required link parameters")
-
-    except (ValueError, TypeError) as e:
-        app.logger.warning("Invalid link attempt: %s", e)
+    except (ValueError, TypeError) as exc:
+        app.logger.warning("Invalid link attempt: %s", exc)
         flash(_('Failed to add link: Invalid data provided'), 'error')
 
     return redirect(
         url_for(
             'admin',
-            tab=request.values.get('tab', ''),
-            entry=request.values.get('entry', '')))
+            tab=request.form.get('tab', ''),
+            entry=request.form.get('entry', '')))
 
 
 def _extract_fields_from_request(
@@ -1090,29 +808,23 @@ def _extract_fields_from_request(
                 lang_key = f"{key}_{lang_code}"
                 if lang_key in request.form:
                     data[lang_key] = request.form.get(lang_key, '')
-
             if key in request.form:
                 data[key] = request.form.get(key, '')
+        elif field.get('type') == 'select':
+            raw_val = request.form.get(key, '')
+            data[key] = int(raw_val) if raw_val.isdigit() else None
         else:
-            if field.get('type') == 'select':
-                raw_val = request.form.get(key, '')
-                data[key] = int(raw_val) if raw_val.isdigit() else None
-            else:
-                data[key] = request.form.get(key, '')
+            data[key] = request.form.get(key, '')
     return data
 
 
 @app.route('/admin/add_entry', methods=['POST'])
 @login_required
 def add_entry() -> Response:
-    """
-    Dynamically extract form fields based on the category config
-    and save the new config entity to the database.
-    """
+    """Save a new config entity dynamically from category fields."""
     check_manager_user()
     category = request.form.get('category', '')
     current_tab = f'nav-{category}'
-
     fields_for_category = g.admin_fields.get(current_tab, [])
 
     form_data: dict[str, Any] = {'category': category}
@@ -1128,19 +840,18 @@ def add_entry() -> Response:
             _('Error adding entry %(name)s: Only one main project allowed',
               name=form_data.get('name', '')),
             'danger')
-    except Exception as e:
-        flash(_(
-            'Error adding entry %(name)s: %(error)s',
-            name=form_data.get('name', ''),
-            error=e), 'danger')
+    except Exception as exc:
+        app.logger.error("Failed to add entry: %s", exc)
+        flash(_('Error adding entry.'), 'danger')
     return redirect(redirect_base)
 
 
-@app.route('/admin/delete_entry/<int:id_>/<tab>', methods=['POST', 'GET'])
+@app.route('/admin/delete_entry/<int:id_>/<tab>', methods=['POST'])
 @login_required
 def delete_entry(id_: int, tab: str) -> Response:
     check_manager_user()
-    if Admin.get_config_class_by_id(id_) == 5:
+    main_project_id = g.config_classes.get('main-project', 5)
+    if Admin.get_config_class_by_id(id_) == main_project_id:
         flash(_('Main Project cannot be deleted'), 'danger')
         return redirect(url_for('admin', tab=tab))
     Admin.delete_entry(id_)
@@ -1148,15 +859,11 @@ def delete_entry(id_: int, tab: str) -> Response:
     return redirect(url_for('admin', tab=tab))
 
 
-@app.route('/edit_entry', methods=['POST', 'GET'])
+@app.route('/edit_entry', methods=['POST'])
 @login_required
 def edit_entry() -> Response:
-    """
-    Dynamically extract form fields based on the entity class config
-    and update the existing config entity in the database.
-    """
+    """Update an existing config entity dynamically from form fields."""
     check_manager_user()
-
     config_id = request.form.get('config_id', type=int)
     if config_id is None:
         flash(_('Configuration ID is required'), 'danger')
@@ -1174,7 +881,6 @@ def edit_entry() -> Response:
         current_tab = class_to_target.get(class_id, '')
 
     fields_for_category = g.admin_fields.get(current_tab, [])
-
     form_data: dict[str, Any] = {'config_id': config_id}
     form_data.update(_extract_fields_from_request(fields_for_category))
 
@@ -1182,11 +888,9 @@ def edit_entry() -> Response:
     try:
         Admin.edit_entry(form_data)
         flash(_('"%(name)s" updated successfully', name=name), 'success')
-    except Exception as e:
-        app.logger.error("Entry update failed: %s", e)
-        flash(
-            _('Error updating "%(name)s": %(error)s',
-              name=name, error=str(e)), 'danger')
+    except Exception as exc:
+        app.logger.error("Entry update failed: %s", exc)
+        flash(_('Error updating entry.'), 'danger')
 
     return redirect(
         url_for(
@@ -1200,7 +904,6 @@ def edit_entry() -> Response:
 @login_required
 def edit_map() -> Response:
     check_manager_user()
-
     form = MapForm()
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
@@ -1209,11 +912,6 @@ def edit_map() -> Response:
         return _redirect_to_admin_tab('sidebar-maps')
 
     raw_map_id = form.map_id.data
-    name = form.name.data or ''
-    display_name = form.displayname.data or ''
-    sort_order = str(form.inputorder.data or 0)
-    tile_string = form.description.data or ''
-
     if not raw_map_id:
         flash(_('Map ID is required'), 'danger')
         return _redirect_to_admin_tab('sidebar-maps')
@@ -1221,24 +919,22 @@ def edit_map() -> Response:
     try:
         map_id = int(raw_map_id)
         if not check_if_map_id_exist(map_id):
-            flash(_(f'Map with ID {map_id} not found'), 'danger')
+            flash(_('Map not found.'), 'danger')
             return _redirect_to_admin_tab('sidebar-maps')
 
         form_data: dict[str, str] = {
-            'name': name,
-            'display_name': display_name,
-            'sortorder': sort_order,
-            'tilestring': tile_string,
+            'name': form.name.data or '',
+            'display_name': form.displayname.data or '',
+            'sortorder': str(form.inputorder.data or 0),
+            'tilestring': form.description.data or '',
             'map_id': str(map_id)}
-
         Admin.update_map(form_data)
         flash(_('Map updated successfully'), 'success')
-
     except ValueError:
         flash(_('Invalid Map ID format'), 'danger')
-    except Exception as e:
-        app.logger.error("Map update failed: %s", e)
-        flash(_('Error updating map: %(error)s', error=str(e)), 'danger')
+    except Exception as exc:
+        app.logger.error("Map update failed: %s", exc)
+        flash(_('Error updating map.'), 'danger')
 
     return _redirect_to_admin_tab('sidebar-maps')
 
@@ -1247,7 +943,6 @@ def edit_map() -> Response:
 @login_required
 def add_map() -> Response:
     check_manager_user()
-
     form = MapForm()
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
@@ -1255,40 +950,34 @@ def add_map() -> Response:
                 flash(f"{getattr(form, field).label.text}: {error}", 'danger')
         return _redirect_to_admin_tab('sidebar-maps')
 
-    name = form.name.data or ''
-    display_name = form.displayname.data or ''
-    sort_order = str(form.inputorder.data or 0)
-    tile_string = form.description.data or ''
-
     data: dict[str, str] = {
-        'name': name,
-        'display_name': display_name,
-        'sort_order': sort_order,
-        'tile_string': tile_string}
+        'name': form.name.data or '',
+        'display_name': form.displayname.data or '',
+        'sort_order': str(form.inputorder.data or 0),
+        'tile_string': form.description.data or ''}
     try:
         map_id = Admin.add_new_map(data)
         flash(
             _('Map %(name)s with ID %(id)s added successfully!',
               name=data['name'], id=map_id),
             'success')
-    except Exception as e:
-        app.logger.error("Failed to add map: %s", e)
-        flash(_(
-            'Error adding map %(name)s: %(error)s', name=data['name'],
-            error=e), 'danger')
+    except Exception as exc:
+        app.logger.error("Failed to add map: %s", exc)
+        flash(_('Error adding map.'), 'danger')
 
     return _redirect_to_admin_tab('sidebar-maps')
 
 
-@app.route('/admin/delete_map/<int:map_id>', methods=['POST', 'GET'])
+@app.route('/admin/delete_map/<int:map_id>', methods=['POST'])
 @login_required
 def delete_map(map_id: int) -> Response:
     check_manager_user()
     try:
         Admin.delete_map(map_id)
         flash(_('Map deleted successfully!'), 'success')
-    except Exception as e:
-        flash(_('Error deleting map: %(error)s', error=str(e)), 'danger')
+    except Exception as exc:
+        app.logger.error("Failed to delete map %s: %s", map_id, exc)
+        flash(_('Error deleting map.'), 'danger')
     return _redirect_to_admin_tab('sidebar-maps')
 
 
@@ -1305,8 +994,8 @@ def choose_index_background() -> Response:
     try:
         g.settings.save_to_db()
         flash(_('Index background updated successfully'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to set index background: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to set index background: %s", exc)
         flash(_('Error updating settings'), 'error')
 
     return _redirect_to_admin_tab('sidebar-index-page-options')
@@ -1324,8 +1013,8 @@ def update_class_visibility() -> Response:
         if not raw:
             return []
         res = []
-        for x in raw.split(','):
-            val = x.strip()
+        for item in raw.split(','):
+            val = item.strip()
             if val:
                 if not val.isdigit():
                     raise ValueError(val)
@@ -1338,8 +1027,9 @@ def update_class_visibility() -> Response:
         g.settings.shown_ids = parse_ids('shown_ids')
         g.settings.hidden_ids = parse_ids('hidden_ids')
     except ValueError:
-        flash(_('Invalid ID format. Please use comma-separated integers.'),
-              'danger')
+        flash(
+            _('Invalid ID format. Please use comma-separated integers.'),
+            'danger')
         return _redirect_to_admin_tab('sidebar-visibility-settings')
 
     g.settings.save_to_db()
@@ -1351,7 +1041,6 @@ def update_class_visibility() -> Response:
 @login_required
 def sort_links() -> tuple[Response, int] | Response:
     check_manager_user()
-
     try:
         data = request.get_json()
         if not data:
@@ -1371,22 +1060,20 @@ def sort_links() -> tuple[Response, int] | Response:
              for row in criteria])
     except (ValueError, KeyError):
         return jsonify({'error': 'Invalid data format.'}), 400
-    except Exception as _:
+    except Exception:
+        app.logger.exception('Failed to update sort order')
         return jsonify({'error': 'Database error occurred'}), 500
     return jsonify({'status': 'ok'})
 
 
 @app.route('/admin/update_general_settings', methods=['POST'])
-@app.route('/admin/update_general_settings/<int:ignore_id>', methods=['POST'])
 @login_required
-def update_general_settings(ignore_id: Optional[int] = None) -> Response:
+def update_general_settings() -> Response:
     check_manager_user()
     form = GeneralSettingsForm()
     all_languages = app.config.get('LANGUAGES', {})
-    form.selectedLanguages.choices = [
-        (code, name) for code, name in all_languages.items()]
-    form.preferredLanguage.choices = [
-        (code, name) for code, name in all_languages.items()]
+    form.selectedLanguages.choices = list(all_languages.items())
+    form.preferredLanguage.choices = list(all_languages.items())
 
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
@@ -1404,11 +1091,10 @@ def update_general_settings(ignore_id: Optional[int] = None) -> Response:
     return _redirect_to_admin_tab('sidebar-general-settings-group')
 
 
-# Todo: remove for production
-@app.route('/reset', methods=['POST', 'GET'])
+@app.route('/reset', methods=['POST'])
 @login_required
 def reset() -> Response:
-    check_manager_user()
+    check_admin_user()
     if (not current_app.config.get('DEBUG') and
             not current_app.config.get('TESTING')):
         flash(
@@ -1426,20 +1112,10 @@ def make_reset() -> None:
         app.logger.warning(
             'Attempted to reset database outside of DEBUG/TESTING mode.')
         return
-    env = os.environ.copy()
-    env['PGPASSWORD'] = current_app.config['DATABASE_PASS']
-    subprocess.run([
-        'psql',
-        '-U', current_app.config['DATABASE_USER'],
-        '-h', current_app.config['DATABASE_HOST'],
-        '-p', str(current_app.config['DATABASE_PORT']),
-        '-d', current_app.config['DATABASE_NAME'],
-        '-f', os.path.join(current_app.root_path, 'sql', 'reset.sql')],
-        env=env,
-        check=True)
+    reset_database(current_app.root_path, current_app.config)
 
 
-@app.route('/admin/clear-cache', methods=['POST', 'GET'])
+@app.route('/admin/clear-cache', methods=['POST'])
 @login_required
 def clear_cache() -> Response:
     check_manager_user()
@@ -1448,7 +1124,7 @@ def clear_cache() -> Response:
     return _redirect_to_admin_tab('sidebar-cache-options')
 
 
-@app.route("/admin/warm-entity-cache", methods=['POST', 'GET'])
+@app.route("/admin/warm-entity-cache", methods=['POST'])
 @login_required
 def warm_entity_cache() -> Response:
     """Cache all entities that are not cached yet."""
@@ -1456,7 +1132,7 @@ def warm_entity_cache() -> Response:
     return _redirect_to_admin_tab('sidebar-cache-options')
 
 
-@app.route("/admin/refresh-stale-entities", methods=['POST', 'GET'])
+@app.route("/admin/refresh-stale-entities", methods=['POST'])
 @login_required
 def refresh_stale_entities() -> Response:
     """Refetch entities older than the maximum age and cache new ones."""
@@ -1464,7 +1140,7 @@ def refresh_stale_entities() -> Response:
     return _redirect_to_admin_tab('sidebar-cache-options')
 
 
-@app.route("/admin/refresh-entity-cache", methods=['POST', 'GET'])
+@app.route("/admin/refresh-entity-cache", methods=['POST'])
 @login_required
 def refresh_entity_cache() -> Response:
     """Refetch every entity regardless of its age."""
@@ -1488,8 +1164,8 @@ def trigger_cache_warmup(mode: str = 'warm') -> None:
     case_study_ids = list(getattr(g, 'case_study_ids', None) or [])
     try:
         if start_entity_warmup(mode, case_study_ids):
-            flash(_('Entity cache warm-up started in background.'),
-                  'success')
+            flash(
+                _('Entity cache warm-up started in background.'), 'success')
         else:
             flash(_('An entity cache warm-up is already running.'), 'info')
     except Exception:
@@ -1497,7 +1173,7 @@ def trigger_cache_warmup(mode: str = 'warm') -> None:
         flash(_('Could not start entity cache warm-up.'), 'danger')
 
 
-@app.route('/admin/refresh-system-cache', methods=['POST', 'GET'])
+@app.route('/admin/refresh-system-cache', methods=['POST'])
 @login_required
 def refresh_system_cache() -> Response:
     """Refresh general API caches and start full vocabulary preloading."""
@@ -1519,8 +1195,9 @@ def refresh_system_cache() -> Response:
     flash(_('system cache refreshed'), 'success')
     try:
         if start_vocabulary_refresh():
-            flash(_('Vocabulary cache preload started in background.'),
-                  'success')
+            flash(
+                _('Vocabulary cache preload started in background.'),
+                'success')
         else:
             flash(_('Vocabulary cache preload is already running.'), 'info')
     except Exception:
@@ -1531,160 +1208,27 @@ def refresh_system_cache() -> Response:
 
 @app.route('/uploads/logos/<filename>')
 def uploaded_logo(filename: str) -> Response:
-    return send_from_directory(
-        os.path.join(app.root_path, '..', 'uploads', 'logos'), filename)
+    return send_uploaded_file(app.root_path, 'logos', filename)
 
 
 @app.route('/uploads/assets/<filename>')
 def uploaded_asset(filename: str) -> Response:
-    return send_from_directory(
-        os.path.join(app.root_path, '..', 'uploads', 'assets'), filename)
-
-
-@app.route('/admin/upload_asset', methods=['POST'])
-@login_required
-def upload_asset() -> Response:
-    check_manager_user()
-    if 'asset_file' not in request.files:
-        flash(_('No file part'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    file = request.files['asset_file']
-    if not file.filename:
-        flash(_('No selected file'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    if file and file.filename:
-        filename = secure_filename(file.filename)
-        if not _is_allowed_upload(filename, 'asset'):
-            flash(_('Invalid file type for asset.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-assets')
-        if filename.lower().endswith('.svg') and not _is_safe_svg(file):
-            flash(_('Unsafe SVG content detected.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-assets')
-
-        upload_path = os.path.join(app.root_path, '..', 'uploads', 'assets')
-        os.makedirs(upload_path, exist_ok=True)
-        file.save(os.path.join(upload_path, filename))
-        add_asset_to_db(filename, is_default=False)
-        flash(_('Asset "%(name)s" uploaded successfully.', name=filename),
-              'success')
-
-    return _redirect_to_admin_tab('sidebar-assets')
-
-
-@app.route('/admin/rename_asset', methods=['POST'])
-@login_required
-def rename_asset() -> Response:
-    check_manager_user()
-    old_name = request.form.get('old_name')
-    new_name = request.form.get('new_name')
-
-    if not old_name or not new_name:
-        flash(_('Invalid request for renaming.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    safe_old = secure_filename(old_name)
-    safe_new = secure_filename(new_name)
-    new_ext = os.path.splitext(safe_new)[1].lower()
-    if not safe_old or not safe_new or new_ext in BLOCKED_UPLOAD_EXTENSIONS:
-        flash(_('Invalid filename or extension.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    static_folder = app.static_folder or ''
-    static_path = os.path.join(static_folder, 'assets')
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'assets')
-
-    old_filepath_static = os.path.join(static_path, safe_old)
-    old_filepath_uploads = os.path.join(uploads_path, safe_old)
-
-    if os.path.exists(old_filepath_static):
-        flash(_('Cannot rename default assets.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-    if os.path.exists(old_filepath_uploads):
-        old_filepath = old_filepath_uploads
-        new_filepath = os.path.join(uploads_path, safe_new)
-    else:
-        flash(_('Original file not found.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    if os.path.exists(new_filepath):
-        flash(_('A file with the new name already exists.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    try:
-        os.rename(old_filepath, new_filepath)
-        rename_asset_in_db(safe_old, safe_new)
-        flash(_('Asset renamed from "%(old)s" to "%(new)s".', old=safe_old,
-                new=safe_new), 'success')
-    except OSError as e:
-        flash(_('Error renaming file: %(error)s', error=e), 'danger')
-
-    return _redirect_to_admin_tab('sidebar-assets')
-
-
-@app.route('/admin/delete_asset', methods=['POST'])
-@login_required
-def delete_asset() -> Response:
-    check_manager_user()
-    filename = request.form.get('filename')
-    if not filename:
-        flash(_('No filename specified for deletion.'), 'danger')
-        return _redirect_to_admin_tab('sidebar-assets')
-
-    safe_name = secure_filename(filename)
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'assets')
-    filepath_uploads = os.path.join(uploads_path, safe_name)
-
-    if os.path.exists(filepath_uploads):
-        try:
-            os.remove(filepath_uploads)
-            delete_asset_from_db(safe_name)
-            flash(_('Asset "%(name)s" deleted successfully.', name=safe_name),
-                  'success')
-        except OSError as e:
-            flash(_('Error deleting file: %(error)s', error=e), 'danger')
-    else:
-        delete_asset_from_db(safe_name)
-        flash(_(
-            'Default asset "%(name)s" deactivated.',
-            name=safe_name), 'success')
-
-    return _redirect_to_admin_tab('sidebar-assets')
-
-
-@app.route('/admin/update_asset_license', methods=['POST'])
-@login_required
-def update_asset_license() -> Response:
-    check_manager_user()
-
-    filename = request.form.get('filename', '')
-    license_id = request.form.get('license_id', type=int)
-    attribution = request.form.get('attribution', '')
-
-    admin_instance = Admin()
-    admin_instance.update_file_license(filename, license_id, attribution)
-
-    flash(_('Asset license updated successfully.'), 'success')
-    return _redirect_to_admin_tab('sidebar-assets')
+    return send_uploaded_file(app.root_path, 'assets', filename)
 
 
 @app.route('/uploads/team/<filename>')
 def uploaded_team(filename: str) -> Response:
-    return send_from_directory(
-        os.path.join(app.root_path, '..', 'uploads', 'team'), filename)
+    return send_uploaded_file(app.root_path, 'team', filename)
 
 
 @app.route('/uploads/icons/<filename>')
 def uploaded_icon(filename: str) -> Response:
-    return send_from_directory(
-        os.path.join(app.root_path, '..', 'uploads', 'icons'), filename)
+    return send_uploaded_file(app.root_path, 'icons', filename)
 
 
 @app.route('/uploads/favicon.ico')
 def uploaded_favicon() -> Response:
-    return send_from_directory(
-        os.path.join(app.root_path, '..', 'uploads'), 'favicon.ico')
+    return send_uploaded_file(app.root_path, '', 'favicon.ico')
 
 
 @app.route('/admin/upload_file', methods=['POST'])
@@ -1694,45 +1238,52 @@ def upload_file() -> Response:
     form = FileUploadForm()
     file_type = request.form.get('file_type', 'logo')
 
+    if file_type not in FILE_TYPE_CONFIG:
+        flash(_('Invalid file type.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-file-management-group')
+
+    upload_folder, _static_folder, default_tab = FILE_TYPE_CONFIG[file_type]
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
             for error in errors:
                 flash(f"{getattr(form, field).label.text}: {error}", 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}')
+        return _redirect_to_admin_tab(default_tab)
 
     file = form.file.data
     if file and file.filename:
         filename = secure_filename(file.filename)
-        match file_type:
-            case 'logo':
-                upload_folder = 'logos'
-            case 'asset':
-                upload_folder = 'assets'
-            case 'team':
-                upload_folder = 'team'
-            case 'icon':
-                upload_folder = 'icons'
-            case _:
-                flash(_('Invalid file type.'), 'danger')
-                return _redirect_to_admin_tab('sidebar-file-management-group')
-
-        if not _is_allowed_upload(filename, file_type):
+        if not is_allowed_upload(filename, file_type):
             flash(_('Invalid file extension.'), 'danger')
-            return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
-        if filename.lower().endswith('.svg') and not _is_safe_svg(file):
+            return _redirect_to_admin_tab(default_tab)
+        if filename.lower().endswith('.svg') and not is_safe_svg(file):
             flash(_('Unsafe SVG content detected.'), 'danger')
-            return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+            return _redirect_to_admin_tab(default_tab)
 
         upload_path = os.path.join(
             app.root_path, '..', 'uploads', upload_folder)
         os.makedirs(upload_path, exist_ok=True)
-        file.save(os.path.join(upload_path, filename))
-        add_file_to_db(filename, file_type, is_default=False)
+        dest_path = os.path.join(upload_path, filename)
+        if os.path.exists(dest_path):
+            flash(_('A file with this name already exists.'), 'danger')
+            return _redirect_to_admin_tab(default_tab)
+
+        file.save(dest_path)
+        try:
+            add_file_to_db(filename, file_type, is_default=False)
+        except Exception as exc:
+            app.logger.error("Failed to record uploaded file: %s", exc)
+            if os.path.exists(dest_path):
+                os.remove(dest_path)
+            flash(_('Error saving uploaded file.'), 'danger')
+            return _redirect_to_admin_tab(default_tab)
+
+        if file_type == 'logo':
+            cache.delete('logo_id_to_filename_map')
         flash(_(
             '%(type)s "%(name)s" uploaded successfully.',
             type=file_type.capitalize(), name=filename), 'success')
 
-    return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+    return _redirect_to_admin_tab(default_tab)
 
 
 @app.route('/admin/rename_file', methods=['POST'])
@@ -1742,73 +1293,60 @@ def rename_file() -> Response:
     form = FileRenameForm()
     file_type = request.form.get('file_type', 'logo')
 
+    if file_type not in FILE_TYPE_CONFIG:
+        flash(_('Invalid file type.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-file-management-group')
+
+    upload_folder, static_sub, default_tab = FILE_TYPE_CONFIG[file_type]
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
             for error in errors:
                 flash(f"{getattr(form, field).label.text}: {error}", 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
-    old_name = form.old_name.data or ''
-    new_name = form.new_name.data or ''
-
-    match file_type:
-        case 'logo':
-            upload_folder = 'logos'
-            static_folder = 'images/logos'
-        case 'asset':
-            upload_folder = 'assets'
-            static_folder = 'assets'
-        case 'team':
-            upload_folder = 'team'
-            static_folder = 'images/team'
-        case 'icon':
-            upload_folder = 'icons'
-            static_folder = 'images/icons'
-        case _:
-            flash(_('Invalid file type.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-file-management-group')
-
-    safe_old = secure_filename(old_name)
-    safe_new = secure_filename(new_name)
-    if not safe_old or not safe_new or not _is_allowed_upload(
+    safe_old = secure_filename(form.old_name.data or '')
+    safe_new = secure_filename(form.new_name.data or '')
+    if not safe_old or not safe_new or not is_allowed_upload(
             safe_new, file_type):
         flash(_('Invalid filename or extension.'), 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
-    app_static = app.static_folder or ''
-    static_path = os.path.join(app_static, static_folder)
-    uploads_path = os.path.join(
-        app.root_path, '..', 'uploads', upload_folder)
+    static_path = os.path.join(app.static_folder or '', static_sub)
+    uploads_path = os.path.join(app.root_path, '..', 'uploads', upload_folder)
 
-    old_filepath_static = os.path.join(static_path, safe_old)
-    old_filepath_uploads = os.path.join(uploads_path, safe_old)
-
-    if os.path.exists(old_filepath_static):
+    if os.path.exists(os.path.join(static_path, safe_old)):
         flash(_('Cannot rename default files.'), 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
-    if os.path.exists(old_filepath_uploads):
-        old_filepath = old_filepath_uploads
-        new_filepath = os.path.join(uploads_path, safe_new)
-    else:
-        flash(_('Original file not found.'), 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
+    old_filepath = os.path.join(uploads_path, safe_old)
+    if not os.path.exists(old_filepath):
+        flash(_('Original file not found.'), 'danger')
+        return _redirect_to_admin_tab(default_tab)
+
+    new_filepath = os.path.join(uploads_path, safe_new)
     if os.path.exists(new_filepath):
         flash(_('A file with the new name already exists.'), 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
     try:
         os.rename(old_filepath, new_filepath)
-        rename_file_in_db(safe_old, safe_new, file_type)
+        try:
+            rename_file_in_db(safe_old, safe_new, file_type)
+        except Exception:
+            os.rename(new_filepath, old_filepath)
+            raise
+        if file_type == 'logo':
+            cache.delete('logo_id_to_filename_map')
         flash(_(
             '%(type)s renamed from "%(old)s" to "%(new)s".',
             type=file_type.capitalize(),
             old=safe_old,
             new=safe_new), 'success')
-    except OSError as e:
-        flash(_('Error renaming file: %(error)s', error=e), 'danger')
+    except Exception as exc:
+        app.logger.error("Error renaming file: %s", exc)
+        flash(_('Error renaming file.'), 'danger')
 
-    return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+    return _redirect_to_admin_tab(default_tab)
 
 
 @app.route('/admin/delete_file', methods=['POST'])
@@ -1818,89 +1356,103 @@ def delete_file() -> Response:
     form = FileDeleteForm()
     file_type = request.form.get('file_type', 'logo')
 
+    if file_type not in FILE_TYPE_CONFIG:
+        flash(_('Invalid file type.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-file-management-group')
+
+    upload_folder, _static_sub, default_tab = FILE_TYPE_CONFIG[file_type]
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
             for error in errors:
                 flash(f"{getattr(form, field).label.text}: {error}", 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
     filename = secure_filename(form.filename.data or '')
-
-    match file_type:
-        case 'logo':
-            upload_folder = 'logos'
-        case 'asset':
-            upload_folder = 'assets'
-        case 'team':
-            upload_folder = 'team'
-        case 'icon':
-            upload_folder = 'icons'
-        case _:
-            flash(_('Invalid file type.'), 'danger')
-            return _redirect_to_admin_tab('sidebar-file-management-group')
-
-    uploads_path = os.path.join(
-        app.root_path, '..', 'uploads', upload_folder)
+    uploads_path = os.path.join(app.root_path, '..', 'uploads', upload_folder)
     filepath_uploads = os.path.join(uploads_path, filename)
 
     if os.path.exists(filepath_uploads):
         try:
-            os.remove(filepath_uploads)
-            delete_file_from_db(filename, file_type)
+            with transaction():
+                delete_file_from_db(filename, file_type)
+                os.remove(filepath_uploads)
+            if file_type == 'logo':
+                cache.delete('logo_id_to_filename_map')
             flash(_(
                 '%(type)s "%(name)s" deleted successfully.',
                 type=file_type.capitalize(), name=filename), 'success')
-        except OSError as e:
-            flash(_('Error deleting file: %(error)s', error=e), 'danger')
+        except Exception as exc:
+            app.logger.error("Error deleting file: %s", exc)
+            flash(_('Error deleting file.'), 'danger')
     else:
         delete_file_from_db(filename, file_type)
+        if file_type == 'logo':
+            cache.delete('logo_id_to_filename_map')
         flash(_(
             'Default %(type)s "%(name)s" deactivated.',
             type=file_type.capitalize(), name=filename), 'success')
 
-    return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+    return _redirect_to_admin_tab(default_tab)
 
 
 @app.route('/admin/update_file_license', methods=['POST'])
 @login_required
 def update_file_license() -> Response:
     check_manager_user()
-
-    admin_instance = Admin()
     form = FileLicenseForm()
     form.license_id.choices = [
-        (l['id'], l['label']) for l in admin_instance.licenses]
+        (lic['id'], lic['label']) for lic in Admin.get_licenses()]
     form.license_id.choices.insert(0, (0, _('Select License...')))
 
     file_type = request.form.get('file_type', 'logo')
+    default_tab = FILE_TYPE_CONFIG.get(
+        file_type, ('', '', 'sidebar-file-management-group'))[2]
 
     if not form.validate_on_submit():
         for field, errors in form.errors.items():
             for error in errors:
                 flash(f"{getattr(form, field).label.text}: {error}", 'danger')
-        return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+        return _redirect_to_admin_tab(default_tab)
 
-    filename = form.filename.data or ''
-    license_id = form.license_id.data
-    attribution = form.attribution.data
-
-    admin_instance.update_file_license(filename, license_id, attribution)
-
+    Admin.update_file_license(
+        form.filename.data or '',
+        form.license_id.data,
+        form.attribution.data,
+        file_type=file_type)
     flash(_(
         '%(type)s license updated successfully.',
         type=file_type.capitalize()), 'success')
-    return _redirect_to_admin_tab(f'sidebar-{file_type}-management')
+    return _redirect_to_admin_tab(default_tab)
+
+
+def _parse_publication_payload() -> tuple[dict[str, Any], list[int]]:
+    data = request.form.to_dict()
+    url = (data.get('url') or '').strip()
+    if url and not is_valid_http_url(url):
+        raise ValueError(_('Publication URL must use http:// or https://.'))
+    year_raw = (data.get('year') or '').strip()
+    if year_raw:
+        int(year_raw)
+    file_raw = (data.get('file_id') or '').strip()
+    if file_raw:
+        int(file_raw)
+    entity_ids = [int(i) for i in request.form.getlist('projects')]
+    return data, entity_ids
 
 
 @app.route('/admin/add_publication', methods=['POST'])
 @login_required
 def add_pub() -> Response:
     check_manager_user()
-    data = request.form.to_dict()
-    entity_ids = [int(i) for i in request.form.getlist('projects')]
+    try:
+        data, entity_ids = _parse_publication_payload()
+    except ValueError as exc:
+        flash(str(exc), 'danger')
+        return _redirect_to_admin_tab('sidebar-about-publications')
 
-    pub_id = add_publication(data)
-    link_publication_to_entities(pub_id, entity_ids)
+    with transaction():
+        pub_id = add_publication(data)
+        link_publication_to_entities(pub_id, entity_ids)
 
     flash(_('Publication added successfully.'), 'success')
     return _redirect_to_admin_tab('sidebar-about-publications')
@@ -1915,18 +1467,22 @@ def edit_pub() -> Response:
         flash(_('No publication ID provided.'), 'danger')
         return _redirect_to_admin_tab('sidebar-about-publications')
 
-    pub_id = int(pub_id_str)
-    data = request.form.to_dict()
-    entity_ids = [int(i) for i in request.form.getlist('projects')]
+    try:
+        pub_id = int(pub_id_str)
+        data, entity_ids = _parse_publication_payload()
+    except ValueError:
+        flash(_('Invalid publication input.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-about-publications')
 
-    update_publication(pub_id, data)
-    link_publication_to_entities(pub_id, entity_ids)
+    with transaction():
+        update_publication(pub_id, data)
+        link_publication_to_entities(pub_id, entity_ids)
 
     flash(_('Publication updated successfully.'), 'success')
     return _redirect_to_admin_tab('sidebar-about-publications')
 
 
-@app.route('/admin/delete_publication/<int:pub_id>', methods=['POST', 'GET'])
+@app.route('/admin/delete_publication/<int:pub_id>', methods=['POST'])
 @login_required
 def delete_pub(pub_id: int) -> Response:
     check_manager_user()
@@ -1956,8 +1512,8 @@ def update_pub_types() -> Response:
     try:
         g.settings.save_to_db()
         flash(_('Publication types updated successfully.'), 'success')
-    except Exception as e:
-        app.logger.error("Failed to update publication types: %s", e)
+    except Exception as exc:
+        app.logger.error("Failed to update publication types: %s", exc)
         flash(_('Error updating publication types'), 'error')
 
     return _redirect_to_admin_tab('sidebar-about-publications')

@@ -2,10 +2,12 @@ import html
 import os
 from pathlib import Path
 import secrets
+import threading
 import time
 from typing import Any
 
 import psycopg2.extras
+import psycopg2.pool
 from flask import Flask, g, redirect, request, session, url_for
 from flask_babel import Babel
 from flask_caching import Cache
@@ -14,11 +16,12 @@ from flask_wtf.csrf import CSRFProtect
 from psycopg2 import DatabaseError
 from psycopg2.extensions import connection
 from werkzeug import Response
+from werkzeug.utils import secure_filename
 
-from histarchexplorer.database.admin import (get_predefined_filters,
-                                             synchronize_assets_with_db,
-                                             synchronize_logos_with_db,
-                                             synchronize_teams_with_db)
+from histarchexplorer.database.admin import (
+    get_predefined_filters, synchronize_assets_with_db,
+    synchronize_icons_with_db, synchronize_logos_with_db,
+    synchronize_teams_with_db)
 from histarchexplorer.models.admin import Admin
 from histarchexplorer.models.config import (
     ConfigEntity, Link, Properties, get_config_classes)
@@ -70,6 +73,9 @@ app.config.from_object('config.default')
 app.config.from_object('config.admin_fields')
 app.config.from_pyfile('production.py')
 app.config['SECRET_KEY'] = _load_or_generate_secret_key(app)
+if app.config.get('SESSION_COOKIE_SECURE') is None:
+    app.config['SESSION_COOKIE_SECURE'] = not (
+        app.config.get('DEBUG') or app.config.get('TESTING'))
 
 
 def get_locale() -> str:
@@ -98,18 +104,56 @@ from histarchexplorer.api.api_access import ApiAccess
 csrf.exempt(app.view_functions['search'])
 
 
+_DB_POOLS: dict[str, psycopg2.pool.ThreadedConnectionPool] = {}
+_POOL_LOCK = threading.Lock()
+_NO_DB_ENDPOINTS = frozenset({
+    'static', 'uploaded_logo', 'uploaded_asset',
+    'uploaded_team', 'uploaded_icon', 'uploaded_favicon'})
+
+
+def _get_pool(db_name: str) -> psycopg2.pool.ThreadedConnectionPool:
+    """Return or lazily create a connection pool for db_name."""
+    with _POOL_LOCK:
+        pool = _DB_POOLS.get(db_name)
+        if pool is None or pool.closed:
+            pool = psycopg2.pool.ThreadedConnectionPool(
+                1,
+                20,
+                database=db_name,
+                user=app.config['DATABASE_USER'],
+                password=app.config['DATABASE_PASS'],
+                port=app.config['DATABASE_PORT'],
+                host=app.config['DATABASE_HOST'])
+            _DB_POOLS[db_name] = pool
+        return pool
+
+
 def connect(db_name: str) -> connection:
     try:
-        connection_ = psycopg2.connect(
-            database=db_name,
-            user=app.config['DATABASE_USER'],
-            password=app.config['DATABASE_PASS'],
-            port=app.config['DATABASE_PORT'],
-            host=app.config['DATABASE_HOST'])
+        pool = _get_pool(db_name)
+        connection_ = pool.getconn()
+        if getattr(connection_, 'closed', 0):
+            pool.putconn(connection_, close=True)
+            connection_ = pool.getconn()
         connection_.autocommit = True
         return connection_
     except DatabaseError as e:  # pragma: no cover
         raise DatabaseError("Database connection error.") from e
+
+
+def _release_connection(db_name: str, conn: Any) -> None:
+    """Return a pooled connection or close a standalone one."""
+    pool = _DB_POOLS.get(db_name)
+    if pool is not None and not pool.closed:
+        try:
+            pool.putconn(conn, close=bool(getattr(conn, 'closed', False)))
+            return
+        except (psycopg2.pool.PoolError, AttributeError):
+            pass
+    try:
+        conn.close()
+    except Exception:
+        pass
 
 
 
@@ -119,14 +163,15 @@ def create_icon(css_class: str) -> str:
 
 
 def get_icon_url(filename: str) -> str:
+    safe_name = secure_filename(filename)
     uploads_path = os.path.join(app.root_path, '..', 'uploads', 'icons')
     entity_icon_path = os.path.join(
-        app.static_folder or '', 'images', 'entity_icons', filename)
-    if os.path.exists(os.path.join(uploads_path, filename)):
-        return url_for('uploaded_icon', filename=filename)
-    if os.path.exists(entity_icon_path):
-        return url_for('static', filename=f'images/entity_icons/{filename}')
-    return url_for('static', filename=f'images/icons/{filename}')
+        app.static_folder or '', 'images', 'entity_icons', safe_name)
+    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
+        return url_for('uploaded_icon', filename=safe_name)
+    if safe_name and os.path.exists(entity_icon_path):
+        return url_for('static', filename=f'images/entity_icons/{safe_name}')
+    return url_for('static', filename=f'images/icons/{safe_name}')
 
 
 def create_image_icon(file_name: str) -> str:
@@ -166,6 +211,9 @@ def get_type_divisions() -> dict[Any, dict[str, Any]]:
 
 @app.before_request
 def before_request() -> Response | None:
+    if request.endpoint in _NO_DB_ENDPOINTS:
+        return None
+
     g.db = connect(app.config['DATABASE_NAME'])
     g.cursor = g.db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
@@ -173,15 +221,16 @@ def before_request() -> Response | None:
     g.openatlas_cursor = g.openatlas_db.cursor(
         cursor_factory=psycopg2.extras.RealDictCursor)
 
-    if request.path.startswith('/reset') or request.endpoint == 'static':
+    if request.path.startswith('/reset') or request.endpoint == 'cache_status':
         return None
 
     g.settings = Settings.load_from_db()
     global _INITIAL_SYNC_DONE  # pylint: disable=global-statement
-    if not _INITIAL_SYNC_DONE or request.path.startswith('/admin'):
+    if not _INITIAL_SYNC_DONE:
         synchronize_logos_with_db()
         synchronize_assets_with_db()
         synchronize_teams_with_db()
+        synchronize_icons_with_db()
         _INITIAL_SYNC_DONE = True
 
     # Todo: move somewhere else but be aware of circular imports
@@ -240,8 +289,8 @@ def before_request() -> Response | None:
                 get_pending_migrations)
             with g.db.cursor() as cur:
                 g.pending_upgrades = get_pending_migrations(cur)
-        except Exception:
-            pass
+        except Exception as exc:
+            app.logger.warning('Pending migration check failed: %s', exc)
 
     return None
 
@@ -265,6 +314,14 @@ def get_team_url(filename: str) -> str:
     if os.path.exists(os.path.join(uploads_path, filename)):
         return url_for('uploaded_team', filename=filename)
     return url_for('static', filename='images/team/' + filename)
+
+
+def _get_cached_logo_map() -> dict[int, str]:
+    logo_map = cache.get('logo_id_to_filename_map')
+    if logo_map is None:
+        logo_map = Admin.get_logo_id_to_filename_map()
+        cache.set('logo_id_to_filename_map', logo_map, timeout=3600)
+    return logo_map
 
 
 @app.context_processor
@@ -299,7 +356,7 @@ def inject_globals() -> dict[str, Any]:
             "source": "sources",
             "file": "files",
             "type": "types"},
-        'logo_id_to_filename_map': Admin.get_logo_id_to_filename_map(),
+        'logo_id_to_filename_map': _get_cached_logo_map(),
         'favicon_version': int(time.time()),
         'get_logo_url': get_logo_url,
         'get_asset_url': get_asset_url,
@@ -323,8 +380,8 @@ def apply_caching(response: Response) -> Response:
 def teardown_request(exception: BaseException | None) -> None:
     db = getattr(g, 'db', None)
     if db is not None:
-        db.close()
+        _release_connection(app.config['DATABASE_NAME'], db)
 
     oa_db = getattr(g, 'openatlas_db', None)
     if oa_db is not None:
-        oa_db.close()
+        _release_connection(app.config['OPENATLAS_DATABASE_NAME'], oa_db)

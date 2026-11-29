@@ -57,7 +57,8 @@
                   <label class="form-label text-muted small mb-0">{{ _('Resolver URL') }}</label>
                   <div class="text-break font-monospace small">
                     {% if data.resolver_url %}
-                      <a href="{{ data.resolver_url }}" target="_blank">{{ data.resolver_url }}</a>
+                      <a href="{{ data.resolver_url }}" target="_blank"
+                         rel="noopener noreferrer">{{ data.resolver_url }}</a>
                     {% else %}
                       <span class="text-muted italic">{{ _('None') }}</span>
                     {% endif %}
@@ -67,7 +68,8 @@
                   <label class="form-label text-muted small mb-0">{{ _('Website URL') }}</label>
                   <div class="text-break font-monospace small">
                     {% if data.website_url %}
-                      <a href="{{ data.website_url }}" target="_blank">{{ data.website_url }}</a>
+                      <a href="{{ data.website_url }}" target="_blank"
+                         rel="noopener noreferrer">{{ data.website_url }}</a>
                     {% else %}
                       <span class="text-muted italic">{{ _('None') }}</span>
                     {% endif %}

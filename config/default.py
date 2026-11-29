@@ -1,4 +1,5 @@
 # Don't edit this file. To override settings please use instance/production.py
+import os
 from pathlib import Path
 
 try:
@@ -31,9 +32,10 @@ DATABASE_PASS = 'CHANGE ME'  # Must be changed in production
 # Security settings
 SESSION_COOKIE_NAME = 'histarchexplorer_session'
 REMEMBER_COOKIE_NAME = 'histarchexplorer_remember'
-SESSION_COOKIE_SECURE = False  # Use HTTPS for session cookie
+SESSION_COOKIE_SECURE = None  # Auto: True unless DEBUG/TESTING
 REMEMBER_COOKIE_SECURE = True  # Use HTTPS for "remember me" cookie
 SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection mode
+MAX_CONTENT_LENGTH = 50 * 1024 * 1024
 
 ROOT_PATH = Path(__file__).parent.parent
 
@@ -41,7 +43,7 @@ ROOT_PATH = Path(__file__).parent.parent
 API_URL = 'https://thanados.openatlas.eu/api/'
 API_PROXY = ''  # Optional proxy for API requests
 API_TOKEN = ''
-MAPTILER_API_KEY = 'E7Jrgaazm79UlTuEI5f5'
+MAPTILER_API_KEY = os.environ.get('MAPTILER_API_KEY', '')
 
 CACHE_DEFAULT_TIMEOUT = 360000
 

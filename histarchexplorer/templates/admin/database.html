@@ -2,10 +2,10 @@
   <div class="card-body">
     <h5 class="card-title">{{ _('Database Backup') | upper }}</h5>
     <p class="card-text">
-      {{ _('Download a full SQL dump of the current database.') }}
+      {{ _('Download a full custom-format dump of the current database.') }}
     </p>
     <a href="{{ url_for('backup_db') }}" class="btn btn-primary">
-      <i class="bi bi-download"></i> {{ _('Download SQL Dump') }}
+      <i class="bi bi-download"></i> {{ _('Download Database Dump') }}
     </a>
   </div>
 </div>
@@ -22,8 +22,8 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="active_sidebar" value="sidebar-database">
       <div class="mb-3">
-        <label for="sqlFile" class="form-label">{{ _('Select SQL Dump File') }}</label>
-        <input class="form-control" type="file" id="sqlFile" name="sql_file" accept=".sql" required>
+        <label for="sqlFile" class="form-label">{{ _('Select Dump File (.dump)') }}</label>
+        <input class="form-control" type="file" id="sqlFile" name="sql_file" accept=".dump" required>
       </div>
       <button type="submit" class="btn btn-danger" onclick="return confirm('{{ _('Are you sure you want to overwrite the database?') }}')">
         <i class="bi bi-upload"></i> {{ _('Restore Database') }}

@@ -3,8 +3,16 @@ from flask_wtf.file import FileField, FileRequired
 from wtforms import (
     StringField, IntegerField, TextAreaField, HiddenField, BooleanField,
     SelectField, SelectMultipleField)
-from wtforms.validators import DataRequired, Optional
+from wtforms.validators import DataRequired, Optional, ValidationError
 from flask_babel import gettext as _
+
+from histarchexplorer.services.admin_files import is_valid_http_url
+
+
+def validate_http_url(_form: FlaskForm, field: StringField) -> None:
+    """Reject non-HTTP(S) URIs such as javascript: or data: links."""
+    if field.data and not is_valid_http_url(field.data):
+        raise ValidationError(_('URI must use http:// or https://.'))
 
 
 class MapForm(FlaskForm):
@@ -27,7 +35,8 @@ class GeneralSettingsForm(FlaskForm):
 
 class LicenseForm(FlaskForm):
     spdx_id = StringField(_('SPDX ID'), validators=[DataRequired()])
-    uri = StringField(_('URI'), validators=[DataRequired()])
+    uri = StringField(
+        _('URI'), validators=[DataRequired(), validate_http_url])
     label = StringField(_('Label'), validators=[DataRequired()])
     category = SelectField(
         _('Category'),

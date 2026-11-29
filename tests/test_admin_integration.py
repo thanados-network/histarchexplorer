@@ -71,17 +71,19 @@ def test_update_class_visibility(authenticated_client: FlaskClient) -> None:
     assert rv.status_code == 200
 
 def test_clear_cache(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/admin/clear_cache', follow_redirects=True)
+    rv = authenticated_client.post('/admin/clear-cache', follow_redirects=True)
     assert rv.status_code == 200
 
 def test_refresh_system_cache(authenticated_client: FlaskClient) -> None:
-    rv = authenticated_client.get('/admin/refresh_system_cache', follow_redirects=True)
+    with patch('histarchexplorer.views.admin.start_vocabulary_refresh',
+               return_value=True):
+        rv = authenticated_client.post(
+            '/admin/refresh-system-cache', follow_redirects=True)
     assert rv.status_code == 200
 
 def test_logo_management(authenticated_client: FlaskClient) -> None:
-    # Use existing routes from grep output
-    rv = authenticated_client.post('/admin/upload_logo', data={
-        'logo_name': 'Test Logo'
+    rv = authenticated_client.post('/admin/upload_file', data={
+        'file_type': 'logo'
     }, follow_redirects=True)
     assert rv.status_code == 200
 
@@ -119,7 +121,8 @@ def test_admin_misc_routes(authenticated_client: FlaskClient) -> None:
 
 def test_delete_entry(authenticated_client: FlaskClient) -> None:
     # We use a valid tab name from admin.py match/case
-    rv = authenticated_client.get('/admin/delete_entry/1/sidebar-team', follow_redirects=True)
+    rv = authenticated_client.post(
+        '/admin/delete_entry/1/sidebar-team', follow_redirects=True)
     assert rv.status_code == 200
 
 def test_admin_additional_routes(authenticated_client: FlaskClient) -> None:
@@ -135,32 +138,34 @@ def test_admin_additional_routes(authenticated_client: FlaskClient) -> None:
     }, follow_redirects=True)
     assert rv.status_code == 200
     
-    # Test rename_logo
-    rv = authenticated_client.post('/admin/rename_logo', data={
+    # Test rename_file
+    rv = authenticated_client.post('/admin/rename_file', data={
         'old_name': 'old.png',
-        'new_name': 'new.png'
+        'new_name': 'new.png',
+        'file_type': 'logo'
     }, follow_redirects=True)
     assert rv.status_code == 200
 
 import io
 
 def test_admin_file_uploads(authenticated_client: FlaskClient) -> None:
-    # Test upload_logo
+    # Test upload logo
     data = {
-        'logo_file': (io.BytesIO(b"fake image data"), 'test.png'),
-        'logo_name': 'Test Logo'
+        'file': (io.BytesIO(b"fake image data"), 'test.png'),
+        'file_type': 'logo'
     }
-    rv = authenticated_client.post('/admin/upload_logo', data=data, content_type='multipart/form-data', follow_redirects=True)
+    rv = authenticated_client.post('/admin/upload_file', data=data, content_type='multipart/form-data', follow_redirects=True)
     assert rv.status_code == 200
 
-    # Test upload_asset
+    # Test upload asset
     data = {
-        'asset_file': (io.BytesIO(b"fake asset data"), 'test.txt'),
+        'file': (io.BytesIO(b"fake asset data"), 'test.txt'),
+        'file_type': 'asset'
     }
-    rv = authenticated_client.post('/admin/upload_asset', data=data, content_type='multipart/form-data', follow_redirects=True)
+    rv = authenticated_client.post('/admin/upload_file', data=data, content_type='multipart/form-data', follow_redirects=True)
     assert rv.status_code == 200
 
-    # Test upload_file
+    # Test upload team
     data = {
         'file': (io.BytesIO(b"fake data"), 'test.dat'),
         'file_type': 'team'
@@ -194,7 +199,7 @@ def test_admin_cache_and_colors(authenticated_client: FlaskClient) -> None:
     # Test refresh_entity_cache
     # Mock trigger_cache_warmup to avoid starting subprocesses
     with patch('histarchexplorer.views.admin.trigger_cache_warmup') as mock_trigger:
-        rv = authenticated_client.get('/admin/refresh-entity-cache', follow_redirects=True)
+        rv = authenticated_client.post('/admin/refresh-entity-cache', follow_redirects=True)
         assert rv.status_code == 200
         assert mock_trigger.called
 

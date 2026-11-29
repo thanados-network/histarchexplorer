@@ -14,7 +14,7 @@ def get_map_tilestring(index_map: int) -> str | None:
     return None
 
 
-def get_maps() -> tuple[str]:
+def get_maps() -> list[dict[str, Any]]:
     g.cursor.execute('SELECT * FROM tng.maps ORDER BY sortorder')
     return g.cursor.fetchall()
 

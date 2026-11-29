@@ -142,12 +142,11 @@
       <i class="bi bi-pencil-square me-2"></i>{{ _('Edit') }}
     </button>
     <button type="button"
-            class="btn btn-outline-danger px-4 shadow-sm {% if entity.class_id == g.config_classes['main-project'] %} d-none-at-all{% endif %}"
+            class="btn btn-outline-danger px-4 shadow-sm js-delete-trigger {% if entity.class_id == g.config_classes['main-project'] %} d-none-at-all{% endif %}"
             id='delete{{ entity.id }}'
             value="{{ entity.id }}"
-            onclick="deleteEntry({{ entity.id }}, '{{ entity.name_display_label or '' }}', '{{ tab_item.target }}')"
-            data-bs-toggle="modal"
-            data-bs-target="#deleteModal">
+            data-delete-url="{{ url_for('delete_entry', id_=entity.id, tab=tab_item.target) }}"
+            data-delete-name="{{ entity.name_display_label or '' }}">
       <i class="bi bi-trash me-2"></i>{{ _('Delete') }}
     </button>
     <button type="button"
@@ -191,11 +190,10 @@
               {% endif %}
             </div>
             <div class="col-auto">
-              <button class="btn btn-sm btn-outline-danger"
+              <button class="btn btn-sm btn-outline-danger js-delete-trigger"
                       id='delete{{ link.link_id }}'
-                      onclick="deleteLink('{{ link.link_id }}', '{{ link.start_name_display_label }}', '{{ link.config_property_display_label }}', '{{ link.end_name_display_label }}', '{{ tab_item.target }}', '{{ tab_item.target + entity.id|string }}')"
-                      data-bs-toggle="modal"
-                      data-bs-target="#deleteModal">
+                      data-delete-url="{{ url_for('delete_link', link_id=link.link_id, tab=tab_item.target, entry=tab_item.target ~ entity.id) }}"
+                      data-delete-name="{{ link.start_name_display_label }} - {{ link.config_property_display_label }} - {{ link.end_name_display_label }} ?">
                 <i class="bi bi-trash"></i>
               </button>
             </div>
