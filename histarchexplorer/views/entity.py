@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 import requests
 from flask import abort, g, jsonify, render_template, request
+from flask_login import login_required
 from werkzeug import Response
 
 from histarchexplorer import app
@@ -18,6 +19,7 @@ from histarchexplorer.api.util import get_description_translated
 from histarchexplorer.services.entity_cache import ensure_entity_fresh
 from histarchexplorer.utils.view_util import (
     get_cite_button, get_refresh_button)
+from histarchexplorer.views.admin.common import check_manager_user
 from histarchexplorer.views.entities import get_browse_list_entities
 from histarchexplorer.views.views import type_tree
 
@@ -823,13 +825,15 @@ def background_cache_relations(
             _CACHING_IN_PROGRESS.discard(entity_id)
 
 
-@app.route('/api/cache-related/<int:id_>')
+@app.route('/api/cache-related/<int:id_>', methods=['POST'])
+@login_required
 def cache_related(id_: int) -> str:
     """Initiate background caching for an entity's relations.
 
     Submits a bounded task to pre-fetch related entity data without
     blocking the current request or allowing unbounded thread creation.
     """
+    check_manager_user()
     if app.config.get("CACHE_PROTECTION"):
         return json.dumps({"status": "skipped"})
     with _CACHE_LOCK:
@@ -837,7 +841,9 @@ def cache_related(id_: int) -> str:
             return json.dumps({"status": "already_queued"})
         _CACHING_IN_PROGRESS.add(id_)
     headers = getattr(g, 'api_headers', {})
-    base_url = request.base_url
+    base_url = str(
+        app.config.get('PUBLIC_BASE_URL')
+        or app.config.get('ENTITY_WARMUP_BASE_URL', 'http://127.0.0.1:5000'))
     _CACHE_EXECUTOR.submit(
         background_cache_relations, app, id_, headers, base_url)
     return json.dumps({"status": "success"})

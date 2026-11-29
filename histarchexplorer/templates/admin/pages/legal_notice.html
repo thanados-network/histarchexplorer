@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}
+{% block admin_content %}
+  {% include 'admin/legal_notice.html' %}
+{% endblock %}
+
+{% block admin_scripts %}
+  <script src="{{ url_for('static', filename='node_modules/tinymce/tinymce.min.js') }}"></script>
+{% endblock %}

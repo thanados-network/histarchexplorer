@@ -552,3 +552,23 @@ def test_get_map_overlays_rejects_bad_payload_without_caching(bad_payload):
                 ApiAccess.get_map_overlays()
             assert ApiAccess.get_map_overlays() == []
     assert mock_get.call_count == 2
+
+
+@pytest.mark.parametrize('method', [
+    ApiAccess.get_files_of_entities, ApiAccess.get_type_tree])
+def test_api_helpers_raise_on_http_error_without_caching(method):
+    cache.delete_memoized(method)
+    bad = MagicMock()
+    bad.raise_for_status.side_effect = requests.HTTPError('500')
+    good = MagicMock()
+    good.json.return_value = {'ok': True}
+    with app.test_request_context():
+        g.api_headers = {}
+        with patch('histarchexplorer.api.api_access.requests.get',
+                   side_effect=[bad, good]) as mock_get:
+            with pytest.raises(requests.HTTPError):
+                method()
+            assert method() == {'ok': True}
+    assert mock_get.call_count == 2
+    bad.json.assert_not_called()
+    cache.delete_memoized(method)

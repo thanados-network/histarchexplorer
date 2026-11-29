@@ -337,7 +337,9 @@ function submitPostAction(url, params = {}) {
 }
 
 document.getElementById('resetButton')?.addEventListener('click', function () {
-  if (confirm('Are you sure you want to reset the settings?')) {
+  const msg = 'Are you sure you want to reset the ENTIRE database to initial sample data? '
+    + 'All custom data will be lost!';
+  if (confirm(msg)) {
     submitPostAction('/reset');
   }
 });
@@ -660,7 +662,7 @@ function saveLinkValues(button) {
 
 
 const accordionContainer = document.getElementById('mapsAccordion');
-if (accordionContainer) {
+if (accordionContainer && typeof Sortable !== 'undefined') {
   new Sortable(accordionContainer, {
     animation: 150,
     handle: '.accordion-button',
@@ -687,6 +689,7 @@ sortableDivs.forEach((item) => {
 });
 
 function makeSortables(containerDiv) {
+  if (typeof Sortable === 'undefined') return;
   new Sortable(containerDiv, {
     animation: 150,
     handle: '.connected-link-drag-handle',
@@ -824,8 +827,8 @@ function addDivision() {
   const col = _makeEl('div', 'col', {'data-label': '', 'data-division-index': index});
   const card = _makeEl('div', 'card h-100 shadow-sm border rounded');
 
-  const header = _makeEl('div', 'card-header bg-light d-flex justify-content-between align-items-center py-2');
-  const inputGroup = _makeEl('div', 'input-group input-group-sm w-75');
+  const header = _makeEl('div', 'card-header bg-light d-flex justify-content-between align-items-center gap-2 py-2');
+  const inputGroup = _makeEl('div', 'input-group input-group-sm flex-grow-1');
   const tagSpan = _makeEl('span', 'input-group-text bg-white');
   tagSpan.append(_makeEl('i', 'bi bi-tag-fill text-muted'));
   const labelInput = _makeEl('input', 'form-control fw-bold', {
@@ -840,7 +843,7 @@ function addDivision() {
   const body = _makeEl('div', 'card-body p-3');
   const row = _makeEl('div', 'row g-2 align-items-end mb-3');
 
-  const typeCol = _makeEl('div', 'col-md-5');
+  const typeCol = _makeEl('div', 'col-12');
   const typeLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
   typeLabel.textContent = ds.iconTypeLabel || '';
   const typeSelect = _makeEl('select', 'form-select form-select-sm', {
@@ -854,7 +857,7 @@ function addDivision() {
   typeSelect.addEventListener('change', () => toggleIconType(index));
   typeCol.append(typeLabel, typeSelect);
 
-  const valCol = _makeEl('div', 'col-md-7');
+  const valCol = _makeEl('div', 'col-12');
   const cssWrap = _makeEl('div', 'd-none', {id: `css_container_${index}`});
   const cssLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
   cssLabel.textContent = ds.bootstrapIconLabel || '';
@@ -1168,17 +1171,23 @@ document.addEventListener('DOMContentLoaded', function () {
     toggleIconType(el.dataset.sysId);
   });
 
-  // Update URL in address bar when tabs are switched without page reload
+  // Keep query string in sync for in-page subtabs without altering path
   document.addEventListener('shown.bs.tab', function (event) {
     const target = event.target;
     const targetId = target.getAttribute('aria-controls') ||
                      target.getAttribute('data-bs-target')?.replace('#', '');
+    if (!targetId) return;
 
-    if (targetId) {
-      const newUrl = `/admin/${targetId}`;
-      if (window.location.pathname !== newUrl) {
-        window.history.pushState({ tab: targetId }, '', newUrl);
-      }
+    const url = new URL(window.location.href);
+    if (targetId.startsWith('nav-')) {
+      url.searchParams.set('tab', targetId);
+      window.history.replaceState({tab: targetId}, '', url.toString());
+    } else if (targetId === 'start-bg-pane') {
+      url.searchParams.set('subtab', 'background');
+      window.history.replaceState({subtab: 'background'}, '', url.toString());
+    } else if (targetId === 'start-maps-pane') {
+      url.searchParams.set('subtab', 'maps');
+      window.history.replaceState({subtab: 'maps'}, '', url.toString());
     }
   });
 })

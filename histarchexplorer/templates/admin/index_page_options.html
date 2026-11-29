@@ -4,7 +4,7 @@
   </h4>
 </div>
 
-<form method="POST" action="{{ url_for('choose_index_background') }}" class="needs-validation" novalidate>
+<form method="POST" action="{{ url_for('admin_site.choose_index_background') }}" class="needs-validation" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="active_sidebar" value="sidebar-index-page-options">
 

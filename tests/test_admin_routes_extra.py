@@ -26,7 +26,21 @@ def test_admin_additional_routes(authenticated_client: FlaskClient):
         assert rv.status_code == 200
 
     data = {'sql_file': (io.BytesIO(b"PGDMP\x01\x00"), 'test.dump')}
-    with patch('subprocess.run') as mock_run:
+
+    def _fake_restore(cmd, **_kwargs):
+        from unittest.mock import MagicMock
+        if cmd[0] == 'pg_restore' and '-l' in cmd:
+            return MagicMock(
+                returncode=0,
+                stdout='6; 2615 1 SCHEMA - tng openatlas\n'
+                       '220; 1259 2 TABLE tng system_settings openatlas\n')
+        if cmd[0] == 'pg_restore' and '-f' in cmd:
+            sql_path = cmd[cmd.index('-f') + 1]
+            with open(sql_path, 'w', encoding='utf-8') as handle:
+                handle.write('CREATE TABLE tng.system_settings (k text);\n')
+        return MagicMock(returncode=0)
+
+    with patch('subprocess.run', side_effect=_fake_restore) as mock_run:
         rv = authenticated_client.post(
             '/admin/restore_db',
             data=data,
@@ -55,7 +69,7 @@ def test_admin_additional_routes(authenticated_client: FlaskClient):
         'criteria': [{'order': 1, 'id': 1}]}, follow_redirects=True)
     assert rv.status_code == 200
 
-    with patch('histarchexplorer.views.admin.make_reset'):
+    with patch('histarchexplorer.views.admin.system.make_reset'):
         rv = authenticated_client.post('/reset', follow_redirects=True)
         assert rv.status_code == 200
 
@@ -134,7 +148,8 @@ def test_admin_cache_routes(authenticated_client: FlaskClient):
 
 
 def test_admin_view_with_entry(authenticated_client: FlaskClient):
-    rv = authenticated_client.get('/admin/nav-projects/1')
+    rv = authenticated_client.get(
+        '/admin/nav-projects/1', follow_redirects=True)
     assert rv.status_code == 200
 
 
@@ -162,7 +177,7 @@ def test_order_predefined_filters_route(authenticated_client: FlaskClient):
         {'order': '1', 'id': '11'},
         {'order': 2, 'id': 12}]
     with patch(
-            'histarchexplorer.views.admin.'
+            'histarchexplorer.views.admin.data.'
             'update_predefined_filter_order') as mock_update:
         rv = authenticated_client.post(
             '/admin/predefined_filters/order',

@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block admin_content %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-start gap-3">
+        <div class="fs-2 text-primary"><i class="bi {{ page_meta.icon }}"></i></div>
+        <div>
+          <h2 class="h5 fw-bold mb-2">{{ placeholder_heading }}</h2>
+          <p class="text-muted mb-4">{{ placeholder_body }}</p>
+          {% if placeholder_actions %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for action in placeholder_actions %}
+                <a href="{{ action.url }}" class="btn btn-outline-primary btn-sm">
+                  <i class="bi {{ action.icon }} me-1"></i>{{ action.label }}
+                </a>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

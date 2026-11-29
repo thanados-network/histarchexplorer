@@ -49,7 +49,7 @@
 </style>
 
 <form id="entity-colors-form" method="POST"
-      action="{{ url_for('update_entity_colors') }}"
+      action="{{ url_for('admin_data.update_entity_colors') }}"
       data-available-colors='{{ settings.available_colors | tojson }}'>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="row">
@@ -82,7 +82,7 @@
   <div class="color-management-grid mb-4">
     {% for color in settings.available_colors %}
       <div class="color-management-item">
-        <form method="POST" action="{{ url_for('delete_available_color') }}" >
+        <form method="POST" action="{{ url_for('admin_data.delete_available_color') }}" >
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="color_to_delete" value="{{ color }}">
           <button type="submit" class="btn btn-sm btn-danger"
@@ -96,7 +96,7 @@
     {% endfor %}
   </div>
 
-  <form method="POST" action="{{ url_for('add_available_color') }}" class="row g-3 align-items-end">
+  <form method="POST" action="{{ url_for('admin_data.add_available_color') }}" class="row g-3 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="col-auto">
       <label for="new_hex_color" class="form-label">{{ _('add new hex color') }}</label>

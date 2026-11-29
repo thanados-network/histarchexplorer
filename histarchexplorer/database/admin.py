@@ -7,6 +7,8 @@ import bleach  # type: ignore[import-untyped]
 from flask import abort, current_app, g
 from psycopg2 import sql
 
+from histarchexplorer.services.config_cache import invalidate_config_cache
+
 ALLOWED_SORT_TABLES = {'links', 'maps', 'entities', 'predefined_filters'}
 
 
@@ -180,6 +182,7 @@ def delete_entry(id_: int) -> None:
     g.cursor.execute(
         'DELETE FROM tng.entities WHERE id = %(id)s',
         {'id': id_})
+    invalidate_config_cache()
 
 
 def add_entry(data: Mapping[str, Any]) -> int:
@@ -217,6 +220,7 @@ def add_entry(data: Mapping[str, Any]) -> int:
         id_ = g.cursor.fetchone()['id']
         _upsert_jsonb_fields(id_, data)
 
+    invalidate_config_cache()
     return id_
 
 
@@ -246,6 +250,7 @@ def update_config_entry(data: Mapping[str, Any]) -> None:
                 'license_id': data.get('license_id'),
                 'config_id': config_id})
         _upsert_jsonb_fields(int(config_id), data)
+    invalidate_config_cache()
 
 
 def _upsert_jsonb_fields(config_id: int, data: Mapping[str, Any]) -> None:
@@ -305,6 +310,7 @@ def update_sort_order(table: str, params: list[dict[str, int]]) -> None:
         'UPDATE tng.{} SET sortorder = %(order)s WHERE id = %(id)s').format(
             sql.Identifier(table_name))
     g.cursor.executemany(query, params)
+    invalidate_config_cache()
 
 
 def get_predefined_filters() -> list[dict[str, Any]]:
@@ -326,6 +332,7 @@ def add_predefined_filter(data: dict[str, Any]) -> None:
              FROM tng.predefined_filters),
             %(label)s::jsonb, %(description)s::jsonb, %(icon)s,
             %(tabs)s::jsonb, %(filter_parameters)s::jsonb)''', data)
+    invalidate_config_cache()
 
 
 def update_predefined_filter(filter_id: int, data: dict[str, Any]) -> None:
@@ -337,11 +344,13 @@ def update_predefined_filter(filter_id: int, data: dict[str, Any]) -> None:
             tabs = %(tabs)s::jsonb,
             filter_parameters = %(filter_parameters)s::jsonb
         WHERE id = %(id)s''', {**data, 'id': filter_id})
+    invalidate_config_cache()
 
 
 def delete_predefined_filter(filter_id: int) -> None:
     g.cursor.execute(
         'DELETE FROM tng.predefined_filters WHERE id = %s', (filter_id,))
+    invalidate_config_cache()
 
 
 def update_predefined_filter_order(params: list[dict[str, int]]) -> None:
@@ -365,6 +374,7 @@ def update_predefined_filter_order(params: list[dict[str, int]]) -> None:
         g.cursor.executemany(
             'UPDATE tng.predefined_filters SET sortorder = %(order)s '
             'WHERE id = %(id)s', params)
+    invalidate_config_cache()
 
 
 def check_sortorder() -> int:
@@ -389,6 +399,7 @@ def add_link(data: dict[str, Any]) -> None:
             'prop': data.get('prop'),
             'attribute': data.get('role'),
             'sortorder': data.get('sortorder')})
+    invalidate_config_cache()
 
 
 def delete_link(id_: int) -> None:
@@ -399,6 +410,7 @@ def delete_link(id_: int) -> None:
         WHERE id = %(link_id)s
         """, {
             'link_id': id_})
+    invalidate_config_cache()
 
 
 def check_if_config_entry_exist(id_: int) -> bool:

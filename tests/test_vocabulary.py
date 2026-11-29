@@ -168,7 +168,7 @@ def test_admin_saves_vocabulary_filters(
             '/admin/update_vocabulary_settings',
             data={'include_ids': include, 'exclude_ids': exclude})
     assert response.status_code == 302
-    assert response.location.endswith('/admin/sidebar-vocabulary-settings')
+    assert response.location.endswith('/admin/data/vocabulary')
     assert (settings.vocabulary_include_ids,
             settings.vocabulary_exclude_ids) == expected
     assert settings.hidden_ids == [999]
@@ -217,7 +217,7 @@ def test_vocabulary_title_attribute(
 def test_admin_displays_vocabulary_title(
         authenticated_client, vocabulary_settings_and_cache):
     vocabulary_settings_and_cache.vocabulary_title = 'Custom & "Title"'
-    response = authenticated_client.get('/admin/sidebar-vocabulary-settings')
+    response = authenticated_client.get('/admin/data/vocabulary')
     html = response.get_data(as_text=True)
     assert 'name="title"' in html
     assert 'Custom &amp; &#34;Title&#34;' in html
@@ -280,21 +280,20 @@ def test_vocabulary_menu_page_type(
 
 
 def test_vocabulary_admin_ui(authenticated_client):
-    response = authenticated_client.get('/admin/sidebar-vocabulary-settings')
+    response = authenticated_client.get('/admin/data/vocabulary')
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert 'name="include_ids"' in html
     assert 'name="exclude_ids"' in html
-    assert 'id="show_vocabulary"' in html
-    assert 'id="default_vocabulary"' in html
-    assert 'id="individual_vocabulary"' in html
-    sidebar = html.split('id="admin-sidebar-nav"', 1)[1].split('</ul>', 1)[0]
-    vocabulary_item = sidebar.split('href="#sidebar-vocabulary-settings"')[0]
-    assert vocabulary_item.rsplit('<li', 1)[1].startswith(
-        ' class="nav-item ms-3"')
-    assert sidebar.index('href="#sidebar-content-group"') < sidebar.index(
-        'href="#sidebar-vocabulary-settings"')
     assert 'aria-describedby="vocabulary-include-help"' in html
+    assert '/admin/data/vocabulary' in html
+
+    nav_response = authenticated_client.get('/admin/site/navigation')
+    assert nav_response.status_code == 200
+    nav_html = nav_response.get_data(as_text=True)
+    assert 'id="show_vocabulary"' in nav_html
+    assert 'id="default_vocabulary"' in nav_html
+    assert 'id="individual_vocabulary"' in nav_html
 
 
 @pytest.mark.parametrize('page_type', ['default', 'individual'])
@@ -386,7 +385,7 @@ def test_vocabulary_page_global_restriction(
     (OSError('secret-path'), 'Could not start vocabulary cache preload.')])
 def test_system_refresh_starts_vocabulary_background(
         authenticated_client, result, message):
-    with patch('histarchexplorer.views.admin.start_vocabulary_refresh') \
+    with patch('histarchexplorer.views.admin.system.start_vocabulary_refresh') \
             as start:
         if isinstance(result, Exception):
             start.side_effect = result
@@ -404,8 +403,9 @@ def test_system_refresh_starts_vocabulary_background(
 def test_system_refresh_requires_manager(client):
     user = MagicMock(is_authenticated=True, group='user')
     with patch('flask_login.utils._get_user', return_value=user), \
-            patch('histarchexplorer.views.admin.start_vocabulary_refresh') \
-            as start:
+            patch(
+                'histarchexplorer.views.admin.system.'
+                'start_vocabulary_refresh') as start:
         response = client.post('/admin/refresh-system-cache')
     assert response.status_code == 403
     start.assert_not_called()
@@ -417,12 +417,14 @@ def test_admin_displays_vocabulary_cache_status(authenticated_client):
         'started_at': '2026-10-08T12:00:00+00:00',
         'updated_at': '2026-10-08T12:10:00+00:00',
         'finished_at': '2026-10-08T12:10:00+00:00'}
-    with patch('histarchexplorer.views.admin.get_vocabulary_cache_status',
-               return_value=status):
-        response = authenticated_client.get('/admin/sidebar-cache-options')
+    with patch(
+            'histarchexplorer.views.admin.system.get_vocabulary_cache_status',
+            return_value=status):
+        response = authenticated_client.get('/admin/system/cache')
     assert response.status_code == 200
     assert b'Completed with errors' in response.data
-    assert b'data-job-field="done">8</span>' in response.data
+    assert b'data-job-field="done">10</span>' in response.data
+    assert b'data-job-field="failed">2</dd>' in response.data
     assert b'data-job-field="total">10</span>' in response.data
     assert b'2026-10-08T12:10:00+00:00' in response.data
 

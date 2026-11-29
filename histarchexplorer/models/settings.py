@@ -183,6 +183,7 @@ class Settings(BaseModel):
                            'ids': [8240]}})
     external_identifiers: dict[str, dict[str, Any]] = Field(
         default_factory=dict)
+    entity_cache_max_age_days: int = Field(default=7, ge=1, le=365)
 
     @model_validator(mode='before')
     @classmethod

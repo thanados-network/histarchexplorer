@@ -163,3 +163,36 @@ def test_statistics_describe_backend(isolated):
 def test_job_tracker_defaults_for_missing_file(isolated):
     tracker = JobTracker('unknown', {'state': 'idle'})
     assert tracker.status() == {'state': 'idle'}
+
+
+def test_default_cache_ttl_exceeds_max_age_and_avoids_tmp():
+    import config.default as cfg
+
+    assert cfg.CACHE_DEFAULT_TIMEOUT > cfg.ENTITY_CACHE_MAX_AGE_DAYS * DAY
+    assert cfg.CACHE_KEY_PREFIX
+    if getattr(cfg, 'CACHE_DIR', ''):
+        assert not str(cfg.CACHE_DIR).startswith('/tmp')
+
+
+def test_summarize_error_sanitizes_request_exceptions():
+    import requests as req_lib
+
+    resp = req_lib.Response()
+    resp.status_code = 502
+    http_err = req_lib.HTTPError('https://internal.secret/api?token=abc',
+                                 response=resp)
+    assert entities._summarize_error(http_err) == 'HTTP 502'
+    assert entities._summarize_error(req_lib.Timeout('secret-url')) == (
+        'Request timed out')
+    assert entities._summarize_error(RuntimeError('boom')) == 'boom'
+
+
+def test_age_statistics_batches_get_many(isolated):
+    tracker = entities.entity_job()
+    many_ids = list(range(1, 1205))
+    (tracker.directory / 'entity-ids.json').write_text(str(many_ids))
+    with patch.object(cache, 'get_many',
+                      wraps=cache.get_many) as spy_get_many:
+        stats = entities._entity_age_stats()
+    assert stats['known'] == 1204
+    assert spy_get_many.call_count == 3

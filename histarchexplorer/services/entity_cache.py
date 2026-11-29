@@ -6,24 +6,28 @@ Every API fetch of an entity stores a timestamp next to the memoized
 feeds the age statistics of the admin dashboard.
 """
 
+import fcntl
 import json
 import os
+import signal
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Optional
 
-import requests
 from flask import current_app, g
 
 from histarchexplorer import cache
 from histarchexplorer.services.cache_jobs import (
-    JobTracker, retry_transient, set_api_headers, timestamp)
+    JobTracker, requests, retry_transient, set_api_headers, timestamp)
 
 MODES = ('warm', 'stale', 'refresh')
 MAX_WORKERS = 2
 MAX_ERRORS = 20
+GET_MANY_BATCH_SIZE = 500
+MAX_AGE_DAYS_KEY = 'entity_cache_max_age_days'
 STATS_KEY = 'cache_dashboard_stats'
 STATS_SECONDS = 120
 SECONDS_PER_DAY = 86400
@@ -39,8 +43,23 @@ def _stamp_key(entity_id: int) -> str:
 
 
 def max_age_seconds() -> float:
-    return float(current_app.config.get(
-        'ENTITY_CACHE_MAX_AGE_DAYS', 7)) * SECONDS_PER_DAY
+    """Return configured entity cache max age in seconds."""
+    settings = getattr(g, 'settings', None)
+    days = getattr(settings, 'entity_cache_max_age_days', None)
+    if days is None:
+        try:
+            days = cache.get(MAX_AGE_DAYS_KEY)
+        except Exception:
+            days = None
+    if days is None:
+        days = current_app.config.get('ENTITY_CACHE_MAX_AGE_DAYS', 7)
+    return max(1, int(days)) * float(SECONDS_PER_DAY)
+
+
+def entity_cache_ttl() -> int:
+    """Ensure cached timestamps outlive ENTITY_CACHE_MAX_AGE_DAYS."""
+    configured = int(current_app.config.get('CACHE_DEFAULT_TIMEOUT', 0))
+    return max(configured, int(max_age_seconds() * 2))
 
 
 def cached_at(entity_id: int) -> Optional[float]:
@@ -50,18 +69,48 @@ def cached_at(entity_id: int) -> Optional[float]:
 def record_entity_cached(entity_id: int) -> None:
     """Remember when the entity was last fetched from the API."""
     already_seen = cache.get(_stamp_key(entity_id)) is not None
-    cache.set(_stamp_key(entity_id), time.time())
+    cache.set(
+        _stamp_key(entity_id), time.time(), timeout=entity_cache_ttl())
     if already_seen:
         return
     try:
-        with open(_seen_path(), 'a', encoding='utf-8') as seen:
-            seen.write(f'{entity_id}\n')
+        with open(_seen_lock_path(), 'a', encoding='utf-8') as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            with open(_seen_path(), 'a', encoding='utf-8') as seen:
+                seen.write(f'{entity_id}\n')
     except OSError:
         current_app.logger.warning('Entity registry not writable')
 
 
 def _seen_path() -> Path:
     return entity_job().directory / 'entity-seen.txt'
+
+
+def _seen_lock_path() -> Path:
+    return entity_job().directory / 'entity-seen.lock'
+
+
+def _compact_seen_registry(known_ids: list[int]) -> None:
+    """Deduplicate entity-seen.txt and drop IDs already in entity-ids.json."""
+    known = set(known_ids)
+    try:
+        with open(_seen_lock_path(), 'a', encoding='utf-8') as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            seen_path = _seen_path()
+            if not seen_path.exists():
+                return
+            extras = sorted({
+                int(token) for token in seen_path.read_text().split()
+                if token.isdigit() and int(token) not in known})
+            temp = seen_path.with_suffix(f'.{uuid.uuid4().hex}.tmp')
+            try:
+                temp.write_text(
+                    ''.join(f'{eid}\n' for eid in extras), encoding='utf-8')
+                os.replace(temp, seen_path)
+            finally:
+                temp.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        current_app.logger.warning('Failed to compact entity registry')
 
 
 def is_stale(stamp: Optional[float]) -> bool:
@@ -113,8 +162,10 @@ def _process_entity(entity_id: int, mode: str) -> str:
     The context uses the configured public base URL because the cached
     model contains absolute links.
     """
-    base_url = current_app.config.get(
-        'ENTITY_WARMUP_BASE_URL', 'http://127.0.0.1:5000')
+    base_url = (
+        current_app.config.get('PUBLIC_BASE_URL')
+        or current_app.config.get('ENTITY_WARMUP_BASE_URL',
+                                  'http://127.0.0.1:5000'))
     from histarchexplorer.api.presentation_view import PresentationView
     with current_app.test_request_context(base_url=base_url):
         set_api_headers()
@@ -130,6 +181,21 @@ def _process_entity(entity_id: int, mode: str) -> str:
             record_entity_cached(entity_id)  # adopt a legacy cache entry
             return 'skipped'
         return 'fetched'
+
+
+def _summarize_error(error: Exception) -> str:
+    """Return a concise error summary without exposing upstream URLs."""
+    if isinstance(error, requests.HTTPError):
+        if error.response is not None:
+            return f'HTTP {error.response.status_code}'
+        return 'HTTP error'
+    if isinstance(error, requests.Timeout):
+        return 'Request timed out'
+    if isinstance(error, requests.ConnectionError):
+        return 'Connection error'
+    if isinstance(error, requests.RequestException):
+        return type(error).__name__
+    return str(error)[:200]
 
 
 class _Progress:
@@ -174,25 +240,50 @@ def run_entity_warmup(
         tracker.write(state='failed', finished_at=timestamp())
         return 'failed'
     (tracker.directory / 'entity-ids.json').write_text(json.dumps(ids))
+    _compact_seen_registry(ids)
     tracker.write(state='running', total=len(ids))
     progress = _Progress(tracker)
+    cancel_event = threading.Event()
+    is_main = threading.current_thread() is threading.main_thread()
+    prev_handler: Any = None
+
+    def _handle_sigterm(_signum: int, _frame: Any) -> None:
+        cancel_event.set()
+
+    if is_main:
+        prev_handler = signal.getsignal(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, _handle_sigterm)
 
     def work(entity_id: int) -> None:
+        if cancel_event.is_set() or tracker.is_cancelled():
+            return
         with app.app_context():
             try:
                 outcome = _process_entity(entity_id, mode)
             except Exception as error:
                 app.logger.warning(
                     'Entity warm-up failed for %s: %s', entity_id, error)
-                progress.add('failed', entity_id, str(error)[:200])
+                progress.add('failed', entity_id, _summarize_error(error))
                 return
             progress.add(outcome, entity_id)
-            if outcome == 'fetched':
+            if (outcome == 'fetched'
+                    and not cancel_event.is_set()
+                    and not tracker.is_cancelled()):
                 time.sleep(delay)
 
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        list(executor.map(work, ids))
+    try:
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+            list(executor.map(work, ids))
+    finally:
+        if is_main and prev_handler is not None:
+            signal.signal(signal.SIGTERM, prev_handler)
+
     progress.flush(force=True)
+    tracker.clear_pid()
+    if cancel_event.is_set() or tracker.is_cancelled():
+        tracker.clear_cancel()
+        tracker.write(state='cancelled', finished_at=timestamp())
+        return 'cancelled'
     state = 'partial' if progress.counts['failed'] else 'completed'
     tracker.write(state=state, finished_at=timestamp())
     return state
@@ -200,6 +291,11 @@ def run_entity_warmup(
 
 def entity_job() -> JobTracker:
     return JobTracker('entities', JOB_DEFAULTS)
+
+
+def cancel_entity_warmup() -> bool:
+    """Stop an active entity warm-up job if one is running."""
+    return entity_job().cancel()
 
 
 def start_entity_warmup(mode: str, case_study_ids: list[int]) -> bool:
@@ -225,8 +321,12 @@ def _entity_age_stats() -> dict[str, Any]:
             int(line) for line in _seen_path().read_text().split()})
     except (OSError, ValueError):
         pass
-    get_many: Any = cache.get_many
-    stamps = get_many(*[_stamp_key(i) for i in ids]) if ids else []
+    stamps: list[Any] = []
+    if ids:
+        get_many: Any = cache.get_many
+        keys = [_stamp_key(i) for i in ids]
+        for start in range(0, len(keys), GET_MANY_BATCH_SIZE):
+            stamps.extend(get_many(*keys[start:start + GET_MANY_BATCH_SIZE]))
     now = time.time()
     buckets = {name: 0 for name, _ in AGE_BUCKETS}
     buckets.update(older=0)

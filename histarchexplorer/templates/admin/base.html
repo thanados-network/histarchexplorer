@@ -1,0 +1,134 @@
+{% extends "layout.html" %}
+{% block body_class %} class="admin-body"{% endblock %}
+{% block content %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <div class="admin-shell">
+    <header class="admin-topbar border-bottom bg-white">
+      <div class="container-fluid px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-3 flex-wrap">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button"
+                  data-bs-toggle="offcanvas" data-bs-target="#adminMobileNav"
+                  aria-controls="adminMobileNav" aria-label="{{ _('Toggle admin navigation') }}">
+            <i class="bi bi-list"></i>
+          </button>
+          <a href="{{ url_for('admin') }}" class="text-decoration-none text-dark d-flex align-items-center gap-2">
+            <span class="admin-brand-badge"><i class="bi bi-compass"></i></span>
+            <span class="fw-bold">{{ _('Admin Portal') }}</span>
+          </a>
+        </div>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>{{ _('View site') }}
+          </a>
+          {% if current_user.is_authenticated %}
+            <span class="badge bg-light text-secondary border d-none d-sm-inline-flex align-items-center gap-1 py-2">
+              <i class="bi bi-person-circle"></i>
+              {{ current_user.username }} ({{ current_user.group }})
+            </span>
+          {% endif %}
+          <button id="logoutButton" class="btn btn-outline-danger btn-sm"
+                  data-bs-toggle="tooltip" title="{{ _('logout') }}">
+            <i class="bi bi-box-arrow-right me-1"></i>{{ _('Logout') }}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    {% macro render_sidebar_nav() %}
+      <nav class="admin-sidebar-nav" aria-label="{{ _('Admin navigation') }}">
+        <a href="{{ url_for('admin') }}"
+           class="nav-link admin-nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+          <i class="bi bi-speedometer2 me-2"></i>{{ _('Overview') }}
+        </a>
+        {% for chapter in admin_chapters %}
+          {% if chapter.is_system %}<hr class="my-3 opacity-25">{% endif %}
+          <div class="admin-chapter-heading mt-3 mb-1">
+            <span>{{ chapter.number }}. {{ chapter.title }}</span>
+          </div>
+          <ul class="nav nav-pills flex-column gap-1 mb-2">
+            {% for item in chapter['items'] %}
+              <li class="nav-item">
+                <a href="{{ url_for(item.endpoint) }}"
+                   class="nav-link admin-nav-link {% if active_page == item.id %}active{% endif %}">
+                  <i class="bi {{ item.icon }} me-2"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+      </nav>
+    {% endmacro %}
+
+    <div class="container-fluid px-3 px-lg-4 py-4">
+      <div class="row g-4">
+        <aside class="col-lg-3 col-xl-2 d-none d-lg-block">
+          <div class="admin-sidebar-card card border-0 shadow-sm">
+            <div class="card-body p-3">
+              {{ render_sidebar_nav() }}
+            </div>
+          </div>
+        </aside>
+
+        <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1"
+             id="adminMobileNav" aria-labelledby="adminMobileNavLabel">
+          <div class="offcanvas-header border-bottom">
+            <h5 class="offcanvas-title" id="adminMobileNavLabel">{{ _('Admin Navigation') }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                    aria-label="{{ _('Close') }}"></button>
+          </div>
+          <div class="offcanvas-body">
+            {{ render_sidebar_nav() }}
+          </div>
+        </div>
+
+        <div class="col-lg-9 col-xl-10 admin-main">
+          {{ ui.flash_messages() }}
+
+          <section class="admin-page-header card border-0 shadow-sm mb-4">
+            <div class="card-body p-4 d-flex flex-column flex-md-row
+                        justify-content-between align-items-md-center gap-3">
+              <div class="flex-grow-1">
+                <nav aria-label="Admin breadcrumb" class="admin-breadcrumb mb-3">
+                  <ol class="breadcrumb small mb-0">
+                    <li class="breadcrumb-item">
+                      <a href="{{ url_for('admin') }}" class="text-decoration-none">{{ _('Admin') }}</a>
+                    </li>
+                    {% if page_meta.chapter_title %}
+                      <li class="breadcrumb-item text-muted">
+                        {{ page_meta.chapter_number }}. {{ page_meta.chapter_title }}
+                      </li>
+                    {% endif %}
+                    <li class="breadcrumb-item active" aria-current="page">{{ page_meta.label }}</li>
+                  </ol>
+                </nav>
+                <h1 class="h4 fw-bold mb-1 d-flex align-items-center gap-2">
+                  <i class="bi {{ page_meta.icon }} text-primary"></i>
+                  <span>{{ page_meta.label }}</span>
+                </h1>
+                {% if page_meta.intro %}
+                  <p class="text-muted mb-0 small">{{ page_meta.intro }}</p>
+                {% endif %}
+              </div>
+              {% if page_meta.live_url %}
+                <div class="flex-shrink-0">
+                  <a href="{{ page_meta.live_url }}" class="btn btn-outline-primary btn-sm"
+                     target="_blank" rel="noopener noreferrer">
+                    <i class="bi bi-eye me-1"></i>{{ page_meta.live_label or _('Open live page') }}
+                  </a>
+                </div>
+              {% endif %}
+            </div>
+          </section>
+
+          <div class="admin-content-body">
+            {% block admin_content %}{% endblock %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% block admin_modals %}{% endblock %}
+  {% block admin_scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

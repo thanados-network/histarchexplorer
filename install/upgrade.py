@@ -127,11 +127,12 @@ def main() -> None:
         try:
             with app.test_request_context():
                 from flask import g
-                from histarchexplorer.models.admin import ConfigEntity
-                from histarchexplorer.models.config import Link
-                from histarchexplorer.views.admin import refresh_system_cache
+                from histarchexplorer.models.config import (
+                    ConfigEntity, Link)
+                from histarchexplorer.views.admin.system import (
+                    refresh_system_caches)
 
-                # Initialize g for refresh_system_cache
+                # Initialize g for refresh_system_caches
                 g.db = conn
                 g.cursor = conn.cursor(
                     cursor_factory=psycopg2.extras.RealDictCursor)
@@ -146,12 +147,13 @@ def main() -> None:
                 g.preferred_language = 'en'
                 g.config_links = Link.get_all()
 
-                # Mock g.case_study_ids as it is used in refresh_system_cache
+                # Mock g.case_study_ids for cache warmup
                 g.case_study_ids = [
                     c.case_study for c in ConfigEntity.get_all_localized()
                     if c.case_study]
 
-                refresh_system_cache()
+                refresh_system_caches(
+                    g.case_study_ids, g.api_headers, synchronous=True)
                 print("System cache refreshed successfully.")
         except Exception as cache_error:
             print(f"Failed to refresh system cache: {cache_error}")

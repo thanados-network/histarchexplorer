@@ -1,17 +1,8 @@
-<div class="card mt-3 mb-5">
-  <div class="card-body">
-    <h5 class="card-title">{{ _('Icon Management') | upper }}</h5>
-    <p class="card-text">
-      {{ _('This section is for managing SVG icons that can be used throughout the application.') }}
-    </p>
-  </div>
-</div>
-
 {# Upload Form #}
-<div class="card mt-3 mb-5">
+<div class="card border-0 shadow-sm mb-4">
   <div class="card-body">
     <h5 class="card-title">{{ _('Upload New Icon') | upper }}</h5>
-    <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+    <form action="{{ url_for('admin_media.upload_file') }}" method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="active_sidebar" value="sidebar-icon-management">
       <input type="hidden" name="file_type" value="icon">
@@ -45,7 +36,7 @@
               </div>
               <div class="card-footer bg-transparent border-top-0">
                 {# Delete Form #}
-                <form action="{{ url_for('delete_file') }}" method="post" class="d-grid">
+                <form action="{{ url_for('admin_media.delete_file') }}" method="post" class="d-grid">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="active_sidebar" value="sidebar-icon-management">
                   <input type="hidden" name="filename" value="{{ icon.filename }}">

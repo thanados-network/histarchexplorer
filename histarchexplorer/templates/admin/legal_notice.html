@@ -1,6 +1,4 @@
-
-<h3>{{ _('legal notice') | upper }} </h3>
-<div class="card mt-3 mb-5">
+<div class="card border-0 shadow-sm mb-5">
     <div class="card-header">
         <ul class="nav nav-tabs card-header-tabs" id="legal-notice-tabs" role="tablist">
             {% for lang_code, lang_name in available_languages.items() %}
@@ -11,7 +9,7 @@
         </ul>
     </div>
     <div class="card-body">
-        <form method="post" action="{{ url_for('update_legal_notice') }}">
+        <form method="post" action="{{ url_for('admin_site.update_legal_notice') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="active_sidebar" value="sidebar-legal-notice">
             <div class="tab-content" id="legal-notice-tab-content">

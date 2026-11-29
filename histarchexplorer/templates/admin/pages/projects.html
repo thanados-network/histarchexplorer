@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+{% block admin_content %}
+  {% include 'admin/projects_content.html' %}
+{% endblock %}
+
+{% block admin_modals %}
+  {% include 'admin/partials/modal_add_entry.html' %}
+  {% include 'admin/partials/modal_delete_confirm.html' %}
+  {% include 'admin/partials/modal_image_selector.html' %}
+{% endblock %}
+
+{% block admin_scripts %}
+  <script src="{{ url_for('static', filename='node_modules/sortablejs/Sortable.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='node_modules/tinymce/tinymce.min.js') }}"></script>
+{% endblock %}

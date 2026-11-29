@@ -1,0 +1,16 @@
+<ul class="nav nav-pills mb-4" aria-label="{{ _('Media library sections') }}">
+  {% set media_tabs = [
+    ('media_logos', 'admin_media.logos', 'bi-badge-tm', _('Logos & Favicon')),
+    ('media_icons', 'admin_media.icons', 'bi-stars', _('Icons')),
+    ('media_team', 'admin_media.team', 'bi-person-bounding-box', _('Team Images')),
+    ('media_assets', 'admin_media.assets', 'bi-file-earmark-richtext', _('Assets')),
+    ('media_licenses', 'admin_media.licenses', 'bi-award', _('Licenses'))
+  ] %}
+  {% for tab_id, ep, icon, label in media_tabs %}
+    <li class="nav-item">
+      <a class="nav-link {% if active_page == tab_id %}active{% endif %}" href="{{ url_for(ep) }}">
+        <i class="bi {{ icon }} me-1"></i>{{ label }}
+      </a>
+    </li>
+  {% endfor %}
+</ul>

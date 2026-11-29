@@ -4,6 +4,7 @@ import psycopg2.extras
 from flask import g
 
 from histarchexplorer.database.admin import transaction
+from histarchexplorer.services.config_cache import invalidate_config_cache
 
 
 def create_settings_table() -> None:
@@ -29,6 +30,7 @@ def set_default_settings(key: str, value: Any) -> None:
         VALUES (%s, %s)
         ON CONFLICT (key) DO NOTHING
         """, (key, psycopg2.extras.Json(value)))
+    invalidate_config_cache()
 
 
 def save_settings(key: str, value: Any) -> None:
@@ -38,6 +40,7 @@ def save_settings(key: str, value: Any) -> None:
                 VALUES (%s, %s)
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
             """, (key, psycopg2.extras.Json(value)))
+    invalidate_config_cache()
 
 
 def save_settings_batch(items: dict[str, Any]) -> None:
@@ -53,3 +56,4 @@ def save_settings_batch(items: dict[str, Any]) -> None:
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
             """,
             rows)
+    invalidate_config_cache()

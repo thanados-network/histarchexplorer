@@ -250,3 +250,45 @@ def test_search_live_all_endpoint(
         assert called_url.endswith('/1/search')
         assert called_params['search'] == 'Thunau'
         assert 'entityClass' not in called_params
+
+
+def test_landing_statistics_and_geojson_do_not_cache_errors(
+        app_instance) -> None:
+    """Transient DB/API failures must not be negatively cached for 24h."""
+    with app_instance.test_request_context('/'):
+        cache.delete_memoized(get_landing_statistics)
+        cache.delete_memoized(get_landing_sites_geojson)
+        broken_cursor = MagicMock()
+        broken_cursor.execute.side_effect = RuntimeError('db down')
+        g.openatlas_cursor = broken_cursor
+        with patch(
+                'histarchexplorer.api.api_access.ApiAccess.'
+                'get_entities_count_by_case_studies',
+                return_value={'place': 5}):
+            first_stats = get_landing_statistics((777,))
+            assert '_cache_skip' not in first_stats
+            assert first_stats['chronology'] == []
+
+        working_cursor = MagicMock()
+        working_cursor.fetchall.side_effect = [
+            [{'century': 700, 'count': 9}], [], []]
+        g.openatlas_cursor = working_cursor
+        with patch(
+                'histarchexplorer.api.api_access.ApiAccess.'
+                'get_entities_count_by_case_studies',
+                return_value={'place': 5}):
+            second_stats = get_landing_statistics((777,))
+        assert second_stats['chronology'][0]['count'] == 9
+
+        g.openatlas_cursor = broken_cursor
+        first_geo = get_landing_sites_geojson((777,))
+        assert '_cache_skip' not in first_geo
+        assert first_geo['features'] == []
+
+        geo_cursor = MagicMock()
+        geo_cursor.fetchall.return_value = [{
+            'id': 1, 'name': 'Site', 'lng': 16.0, 'lat': 48.0,
+            'begin': None, 'end': None}]
+        g.openatlas_cursor = geo_cursor
+        second_geo = get_landing_sites_geojson((777,))
+        assert len(second_geo['features']) == 1

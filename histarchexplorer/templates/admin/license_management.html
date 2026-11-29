@@ -1,7 +1,7 @@
-<div class="card mt-3 mb-5">
+<div class="card border-0 shadow-sm mb-4">
   <div class="card-body">
     <h5 class="card-title">{{ _('Add New License') | upper }}</h5>
-    <form action="{{ url_for('add_license') }}" method="post">
+    <form action="{{ url_for('admin_media.add_license') }}" method="post">
       {{ license_form.csrf_token }}
       <input type="hidden" name="active_sidebar" value="sidebar-licenses">
       <div class="row">
@@ -51,7 +51,7 @@
             <td><code>{{ license.spdx_id }}</code></td>
             <td><span class="badge bg-secondary">{{ license.category }}</span></td>
             <td>
-              <form action="{{ url_for('delete_license', license_id=license.id) }}" method="post" class="d-inline">
+              <form action="{{ url_for('admin_media.delete_license', license_id=license.id) }}" method="post" class="d-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="active_sidebar" value="sidebar-licenses">
                 <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ _('Are you sure?') }}')">

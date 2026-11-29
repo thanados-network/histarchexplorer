@@ -15,7 +15,7 @@ def test_admin_tabs(authenticated_client: FlaskClient) -> None:
         'sidebar-licenses', 'sidebar-assets', 'sidebar-system'
     ]
     for tab in tabs:
-        rv = authenticated_client.get(f'/admin/{tab}')
+        rv = authenticated_client.get(f'/admin/{tab}', follow_redirects=True)
         assert rv.status_code == 200
 
 def test_update_legal_notice(authenticated_client: FlaskClient) -> None:
@@ -75,8 +75,9 @@ def test_clear_cache(authenticated_client: FlaskClient) -> None:
     assert rv.status_code == 200
 
 def test_refresh_system_cache(authenticated_client: FlaskClient) -> None:
-    with patch('histarchexplorer.views.admin.start_vocabulary_refresh',
-               return_value=True):
+    with patch(
+            'histarchexplorer.views.admin.system.start_vocabulary_refresh',
+            return_value=True):
         rv = authenticated_client.post(
             '/admin/refresh-system-cache', follow_redirects=True)
     assert rv.status_code == 200
@@ -108,8 +109,9 @@ def test_license_management(authenticated_client: FlaskClient) -> None:
 
 def test_admin_misc_routes(authenticated_client: FlaskClient) -> None:
     # Test backup_db
-    rv = authenticated_client.get('/admin/backup_db')
+    rv = authenticated_client.post('/admin/backup_db')
     assert rv.status_code == 200
+    rv.close()
     
     # Test choose_index_background
     rv = authenticated_client.post('/admin/choose_index_background', data={
@@ -198,7 +200,9 @@ def test_admin_cache_and_colors(authenticated_client: FlaskClient) -> None:
     
     # Test refresh_entity_cache
     # Mock trigger_cache_warmup to avoid starting subprocesses
-    with patch('histarchexplorer.views.admin.trigger_cache_warmup') as mock_trigger:
+    with patch(
+            'histarchexplorer.views.admin.system.trigger_cache_warmup'
+            ) as mock_trigger:
         rv = authenticated_client.post('/admin/refresh-entity-cache', follow_redirects=True)
         assert rv.status_code == 200
         assert mock_trigger.called

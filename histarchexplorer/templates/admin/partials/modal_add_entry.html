@@ -10,7 +10,7 @@
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
         </div>
         <div class="modal-body bg-light">
-          <form method="POST" action="{{ url_for('add_entry') }}"
+          <form method="POST" action="{{ url_for('admin_story.add_entry') }}"
                 class="needs-validation" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="category" id="currentTab">

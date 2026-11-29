@@ -19,7 +19,7 @@
            data-bs-parent="#mapsAccordion">
         <div class="accordion-body bg-white rounded-bottom-3">
           <form method="POST"
-                action="{{ url_for('edit_map') }}"
+                action="{{ url_for('admin_site.edit_map') }}"
                 class="needs-validation"
                 id="mapForm{{ map.id }}"
                 novalidate>
@@ -79,7 +79,7 @@
               <button type="button"
                       class="btn btn-outline-danger px-4 shadow-sm js-delete-trigger"
                       id='deleteMap{{ map.id }}'
-                      data-delete-url="{{ url_for('delete_map', map_id=map.id) }}"
+                      data-delete-url="{{ url_for('admin_site.delete_map', map_id=map.id) }}"
                       data-delete-name="{{ map.name }}">
                 <i class="bi bi-trash me-2"></i>{{ _('delete')|capitalize }}
               </button>
@@ -117,7 +117,7 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body bg-light">
-        <form method="POST" action="{{ url_for('add_map') }}" class="needs-validation" novalidate>
+        <form method="POST" action="{{ url_for('admin_site.add_map') }}" class="needs-validation" novalidate>
           {{ map_form.csrf_token }}
           <div class="card border-0 shadow-sm">
             <div class="card-body p-4">

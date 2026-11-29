@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import secrets
 import threading
-import time
 from typing import Any
 
 import psycopg2.extras
@@ -28,6 +27,8 @@ from histarchexplorer.models.search import SearchService
 from histarchexplorer.models.settings import Settings
 from histarchexplorer.services.admin_files import (
     get_asset_url, get_icon_url, get_logo_url, get_team_url)
+from histarchexplorer.services.config_cache import (
+    get_cached_bootstrap, get_cached_config_entities, get_cached_settings)
 
 _PLACEHOLDER_KEYS = {'', 'secretkey', 'CHANGE ME'}
 
@@ -69,7 +70,7 @@ def _load_or_generate_secret_key(flask_app: Flask) -> str:
         return new_key
 
 
-app = Flask(__name__, instance_relative_config=True)
+app: Flask = Flask(__name__, instance_relative_config=True)
 app.config.from_object('config.default')
 app.config.from_object('config.admin_fields')
 app.config.from_pyfile('production.py')
@@ -92,9 +93,15 @@ def get_locale() -> str:
 
 
 babel = Babel(app, locale_selector=get_locale)
-cache = Cache(app)
+cache: Cache = Cache(app)
 csrf = CSRFProtect(app)
 _INITIAL_SYNC_DONE = False
+
+
+def reset_initial_sync() -> None:
+    """Reset startup sync flag so media/DB sync runs on next request."""
+    global _INITIAL_SYNC_DONE  # pylint: disable=global-statement
+    _INITIAL_SYNC_DONE = False
 
 _DB_POOLS: dict[str, psycopg2.pool.ThreadedConnectionPool] = {}
 _POOL_LOCK = threading.Lock()
@@ -102,6 +109,12 @@ _NO_DB_ENDPOINTS = frozenset({
     'static', 'uploaded_logo', 'uploaded_favicon'})
 _PROTECTED_UPLOAD_ENDPOINTS = frozenset({
     'uploaded_asset', 'uploaded_team', 'uploaded_icon'})
+_PUBLIC_API_CACHE_ENDPOINTS = frozenset({
+    'vocabulary_tree', 'vocabulary_detail', 'get_map_overlays',
+    'get_files_of_entities', 'get_entities_count_by_case_study',
+    'type_tree', 'landing_sites_geojson'})
+_PUBLIC_MEDIA_ENDPOINTS = frozenset({
+    'uploaded_logo', 'uploaded_favicon'})
 
 
 def _get_pool(db_name: str) -> psycopg2.pool.ThreadedConnectionPool:
@@ -165,6 +178,7 @@ from histarchexplorer.views import (
     outcome, vocabulary)
 from histarchexplorer.api.api_access import ApiAccess
 
+admin.register_admin_blueprints(app)
 csrf.exempt(app.view_functions['search'])
 
 
@@ -215,10 +229,12 @@ def before_request() -> Response | None:
     g.db = connect(app.config['DATABASE_NAME'])
     g.cursor = g.db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
-    if request.path.startswith('/reset') or request.endpoint == 'cache_status':
+    if (request.path.startswith('/reset')
+            or request.endpoint in {
+                'cache_status', 'admin_system.cache_status'}):
         return None
 
-    g.settings = Settings.load_from_db()
+    g.settings = get_cached_settings(Settings.load_from_db)
     if request.endpoint in _PROTECTED_UPLOAD_ENDPOINTS:
         if (g.settings.access_restriction
                 and not current_user.is_authenticated):
@@ -260,20 +276,26 @@ def before_request() -> Response | None:
 
     g.sidebar_icons = get_sidebar_icons()
     g.type_divisions = get_type_divisions()
-    g.config_classes = get_config_classes()
-    g.config_properties = Properties.get_all()
-    g.config_links = Link.get_all()
+    bootstrap = get_cached_bootstrap(lambda: {
+        'config_classes': get_config_classes(),
+        'config_properties': Properties.get_all(),
+        'config_links': Link.get_all(),
+        'predefined_filters': get_predefined_filters()})
+    g.config_classes = bootstrap['config_classes']
+    g.config_properties = bootstrap['config_properties']
+    g.config_links = bootstrap['config_links']
     g.config_classes_map = {
         'projects': 1,  # option for config_class=2 project vs 1=main_project?
         'persons': 2,
         'institutions': 4,
         'attributes': 3,
         'main-project': 5}
-    g.config_entities = ConfigEntity.get_all_localized()
+    g.config_entities = get_cached_config_entities(
+        g.language, g.preferred_language, ConfigEntity.get_all_localized)
     g.case_study_ids = [
         config.case_study for config in g.config_entities if config.case_study]
     g.search_service = SearchService(app)
-    g.predefined_filters = get_predefined_filters()
+    g.predefined_filters = bootstrap['predefined_filters']
     for predefined_filter in g.predefined_filters:
         for key in ('label', 'description'):
             values = predefined_filter[key]
@@ -312,8 +334,24 @@ def _get_cached_logo_map() -> dict[int, str]:
     return logo_map
 
 
+def _get_favicon_meta() -> tuple[bool, int]:
+    """Return cached (has_favicon, mtime) instead of busting per second."""
+    meta = cache.get('favicon_meta')
+    if meta is not None:
+        return bool(meta[0]), int(meta[1])
+    favicon_path = os.path.join(
+        app.root_path, '..', 'uploads', 'favicon.ico')
+    if os.path.exists(favicon_path):
+        resolved = (True, int(os.path.getmtime(favicon_path)))
+    else:
+        resolved = (False, 0)
+    cache.set('favicon_meta', resolved, timeout=3600)
+    return resolved
+
+
 @app.context_processor
 def inject_globals() -> dict[str, Any]:
+    has_favicon, favicon_ver = _get_favicon_meta()
     return {
         'settings': g.settings,
         'nav_logo': g.settings.nav_logo,
@@ -345,13 +383,12 @@ def inject_globals() -> dict[str, Any]:
             "file": "files",
             "type": "types"},
         'logo_id_to_filename_map': _get_cached_logo_map(),
-        'favicon_version': int(time.time()),
+        'favicon_version': favicon_ver,
         'get_logo_url': get_logo_url,
         'get_asset_url': get_asset_url,
         'get_team_url': get_team_url,
         'get_icon_url': get_icon_url,
-        'has_uploaded_favicon': os.path.exists(
-            os.path.join(app.root_path, '..', 'uploads', 'favicon.ico'))}
+        'has_uploaded_favicon': has_favicon}
 
 
 @app.after_request
@@ -361,6 +398,24 @@ def apply_caching(response: Response) -> Response:
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['X-XSS-Protection'] = '1; mode=block'
+    if 'Cache-Control' not in response.headers:
+        settings = getattr(g, 'settings', None)
+        restricted = bool(getattr(settings, 'access_restriction', False))
+        endpoint = request.endpoint or ''
+        if (request.path.startswith('/admin')
+                or endpoint in {'login', 'logout'}):
+            response.headers['Cache-Control'] = 'no-store'
+        elif request.method in {'GET', 'HEAD'} and response.status_code == 200:
+            if endpoint in _PUBLIC_API_CACHE_ENDPOINTS:
+                response.headers['Cache-Control'] = (
+                    'private, no-store' if restricted
+                    else 'public, max-age=300, stale-while-revalidate=600')
+            elif endpoint in _PUBLIC_MEDIA_ENDPOINTS:
+                response.headers['Cache-Control'] = 'public, max-age=3600'
+            elif endpoint in _PROTECTED_UPLOAD_ENDPOINTS:
+                response.headers['Cache-Control'] = (
+                    'private, no-store' if restricted
+                    else 'public, max-age=3600')
     return response
 
 

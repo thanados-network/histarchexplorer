@@ -1,5 +1,5 @@
 <form method="POST"
-      action="{{ url_for('edit_entry') }}"
+      action="{{ url_for('admin_story.edit_entry') }}"
       class="projectForm needs-validation"
       id="form{{ entity.id }}"
       novalidate>
@@ -145,7 +145,7 @@
             class="btn btn-outline-danger px-4 shadow-sm js-delete-trigger {% if entity.class_id == g.config_classes['main-project'] %} d-none-at-all{% endif %}"
             id='delete{{ entity.id }}'
             value="{{ entity.id }}"
-            data-delete-url="{{ url_for('delete_entry', id_=entity.id, tab=tab_item.target) }}"
+            data-delete-url="{{ url_for('admin_story.delete_entry', id_=entity.id, tab=tab_item.target) }}"
             data-delete-name="{{ entity.name_display_label or '' }}">
       <i class="bi bi-trash me-2"></i>{{ _('Delete') }}
     </button>
@@ -192,7 +192,7 @@
             <div class="col-auto">
               <button class="btn btn-sm btn-outline-danger js-delete-trigger"
                       id='delete{{ link.link_id }}'
-                      data-delete-url="{{ url_for('delete_link', link_id=link.link_id, tab=tab_item.target, entry=tab_item.target ~ entity.id) }}"
+                      data-delete-url="{{ url_for('admin_story.delete_link', link_id=link.link_id, tab=tab_item.target, entry=tab_item.target ~ entity.id) }}"
                       data-delete-name="{{ link.start_name_display_label }} - {{ link.config_property_display_label }} - {{ link.end_name_display_label }} ?">
                 <i class="bi bi-trash"></i>
               </button>

@@ -1,5 +1,5 @@
 <form id="generalSettingsForm" method="POST"
-      action="{{ url_for('update_general_settings') }}"
+      action="{{ url_for('admin_site.update_general_settings') }}"
       class="needs-validation" novalidate>
   {{ general_settings_form.csrf_token }}
   <input type="hidden" name="active_sidebar" value="sidebar-general-settings-group">

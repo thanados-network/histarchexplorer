@@ -3,10 +3,10 @@ from typing import Any
 
 from flask import g
 from flask_babel import lazy_gettext as _l
-import requests
 
 from histarchexplorer import app, cache, get_openatlas_cursor
 from histarchexplorer.api.api_access import ApiAccess
+from histarchexplorer.services.cache_jobs import requests
 
 CLASS_KPI_META: dict[str, dict[str, str]] = {
     'place': {
@@ -222,7 +222,12 @@ def _safe_case_study_tuple(
     return tuple(int(cid) for cid in case_study_ids if isinstance(cid, int))
 
 
-@cache.memoize(timeout=86400)
+def _should_cache_result(result: dict[str, Any]) -> bool:
+    """Prevent Flask-Caching from persisting error-fallback payloads."""
+    return not result.pop('_cache_skip', False)
+
+
+@cache.memoize(timeout=86400, response_filter=_should_cache_result)
 def get_landing_statistics(
         case_study_ids: tuple[int, ...],
         cache_version: int = 3) -> dict[str, Any]:
@@ -252,10 +257,14 @@ def get_landing_statistics(
     if not cs_tuple:
         return default_stats
 
+    cache_skip = False
     try:
         kpi_counts = ApiAccess.get_entities_count_by_case_studies(cs_tuple)
     except (requests.RequestException, ValueError):
+        app.logger.warning(
+            'Landing KPI fetch failed for %s', cs_tuple, exc_info=True)
         kpi_counts = {}
+        cache_skip = True
 
     chronology: list[dict[str, Any]] = []
     site_types: list[dict[str, Any]] = []
@@ -348,11 +357,14 @@ def get_landing_statistics(
                 {'name': row['name'], 'count': row['count']}
                 for row in cursor.fetchall()]
         except Exception:
+            app.logger.warning(
+                'Landing SQL query failed for %s', cs_tuple, exc_info=True)
             chronology = []
             site_types = []
             artifact_types = []
+            cache_skip = True
 
-    return {
+    result: dict[str, Any] = {
         'chronology': chronology,
         'site_types': site_types,
         'artifact_types': artifact_types,
@@ -364,6 +376,9 @@ def get_landing_statistics(
             'human_remains': kpi_counts.get('human_remains', 0),
             'references': kpi_counts.get('bibliography', 0),
             'files': kpi_counts.get('file', 0)}}
+    if cache_skip:
+        result['_cache_skip'] = True
+    return result
 
 
 def _resolve_localized_text(value: Any) -> str:
@@ -558,7 +573,7 @@ def _format_timespan(begin_raw: Any, end_raw: Any) -> str:
     return begin_label or end_label
 
 
-@cache.memoize(timeout=86400)
+@cache.memoize(timeout=86400, response_filter=_should_cache_result)
 def get_landing_sites_geojson(
         case_study_ids: tuple[int, ...],
         limit: int = 5000,
@@ -656,4 +671,6 @@ def get_landing_sites_geojson(
             'type': 'FeatureCollection',
             'features': features}
     except Exception:
-        return empty_fc
+        app.logger.warning(
+            'Landing GeoJSON query failed for %s', cs_tuple, exc_info=True)
+        return {**empty_fc, '_cache_skip': True}

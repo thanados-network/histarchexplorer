@@ -54,7 +54,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Histarchexplorer</title>
 </head>
-<body>
+<body{% block body_class %}{% endblock %}>
 {% import '_macros.html' as ui %}
 <header>
   {% include 'navbar.html' %}

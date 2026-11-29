@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}
+{% block admin_content %}
+  {% include 'admin/footer_content_management.html' %}
+{% endblock %}
+
+{% block admin_scripts %}
+  <script src="{{ url_for('static', filename='node_modules/sortablejs/Sortable.min.js') }}"></script>
+{% endblock %}

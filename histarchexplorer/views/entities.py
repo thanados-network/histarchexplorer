@@ -5,11 +5,31 @@ from flask import g, render_template
 from histarchexplorer import app
 from histarchexplorer.api.api_access import ApiAccess
 from histarchexplorer.database import entities as db_entities
+from histarchexplorer.services.config_cache import get_cached_browse_entities
 from histarchexplorer.views.views import type_tree
 
 
-# pylint: disable=too-many-locals
 def get_browse_list_entities(
+        id_: int | None = None) -> dict[str, Any] | None:
+    """Return cached or freshly compiled browse-list entities."""
+    settings = g.settings
+    key_parts = (
+        id_,
+        getattr(g, 'language', ''),
+        settings.preferred_language,
+        list(getattr(g, 'case_study_ids', []) or []),
+        list(settings.shown_classes),
+        list(settings.hidden_classes),
+        list(settings.shown_types),
+        list(settings.hidden_types),
+        list(settings.shown_ids),
+        list(settings.hidden_ids))
+    return get_cached_browse_entities(
+        key_parts, lambda: _compute_browse_list_entities(id_))
+
+
+# pylint: disable=too-many-locals
+def _compute_browse_list_entities(
         id_: int | None = None) -> dict[str, Any] | None:
     """Compile a list of entities and their geometries for browsing.
 

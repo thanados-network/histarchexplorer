@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -12,18 +13,22 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Callable, Optional
 
-from flask import current_app
-from flask_caching.backends import FileSystemCache, RedisCache
+from flask import Flask, current_app
+from flask_caching.backends.filesystemcache import FileSystemCache
+from flask_caching.backends.rediscache import RedisCache
 
 from histarchexplorer import cache
 from histarchexplorer.api.api_access import ApiAccess
 from histarchexplorer.services.cache_jobs import (
-    MAX_ATTEMPTS as MAX_RETRY_ATTEMPTS, retry_transient, set_api_headers)
+    MAX_ATTEMPTS as MAX_RETRY_ATTEMPTS, retry_transient, set_api_headers,
+    track_child_process)
 
 CATEGORIES = ('standard', 'place', 'custom', 'value', 'tools', 'system')
 LEASE_SECONDS = 180
 HEARTBEAT_SECONDS = 15
+PUBLISH_INTERVAL_SECONDS = 0.5
 MAX_ATTEMPTS = MAX_RETRY_ATTEMPTS
 ACTIVE_STATES = ('queued', 'running')
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +42,7 @@ def _timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _empty_status() -> dict:
+def _empty_status() -> dict[str, Any]:
     return {
         'state': 'idle', 'total': 0, 'successful': 0, 'failed': 0,
         'started_at': '', 'updated_at': '', 'finished_at': ''}
@@ -52,15 +57,15 @@ class _Coordinator:
     The coordination database must not be used for cached application data.
     """
 
-    def __init__(self, app):
+    def __init__(self, app: Flask) -> None:
         self.directory = Path(app.config.get(
             'VOCABULARY_REFRESH_DIR',
             Path(app.instance_path) / 'vocabulary-refresh'))
         self.directory.mkdir(parents=True, exist_ok=True)
-        backend = cache.cache
+        backend: Any = cache.cache
         if isinstance(backend, _OwnedCache):
             backend = backend.backend
-        self.redis = None
+        self.redis: Any = None
         if isinstance(backend, RedisCache):
             from redis import Redis
             options = dict(backend._write_client.connection_pool
@@ -81,7 +86,7 @@ class _Coordinator:
         elif not isinstance(backend, FileSystemCache):
             raise RuntimeError('Vocabulary refresh needs a shared cache')
 
-    def host_lock(self):
+    def host_lock(self) -> Optional[int]:
         """Acquire a lifetime lock, never unlinking the locked inode."""
         fd = os.open(self.directory / 'worker.lock', os.O_CREAT | os.O_RDWR,
                      0o600)
@@ -92,7 +97,11 @@ class _Coordinator:
             return None
         return fd
 
-    def _file_update(self, update):
+    def _file_update(
+            self,
+            update: Callable[
+                [dict[str, Any]], tuple[Any, Optional[dict[str, Any]]]
+            ]) -> Any:
         """Serialize read/compare/write and atomically replace status files."""
         with (self.directory / 'status.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -108,13 +117,13 @@ class _Coordinator:
                     temporary.unlink(missing_ok=True)
             return result
 
-    def read(self):
+    def read(self) -> dict[str, Any]:
         if self.redis:
             value = self.redis.get(self.key + ':status')
             return json.loads(value) if value else {}
-        return self._file_update(lambda value: (value, None))
+        return dict(self._file_update(lambda value: (value, None)))
 
-    def acquire(self, token, status):
+    def acquire(self, token: str, status: dict[str, Any]) -> bool:
         """Queue atomically; expired previous jobs can be replaced."""
         record = dict(status, token=token, expires=time.time() + LEASE_SECONDS)
         if self.redis:
@@ -126,17 +135,19 @@ class _Coordinator:
                 LEASE_SECONDS, json.dumps(record)))
 
         # The caller holds the lifetime flock: a previous local owner died.
-        return self._file_update(lambda value: (True, record))
+        return bool(self._file_update(lambda value: (True, record)))
 
-    def owns(self, token):
+    def owns(self, token: str) -> bool:
         if self.redis:
             value = self.redis.get(self.key + ':lease')
-            return value == token.encode()
+            return bool(value == token.encode())
         value = self.read()
         return (value.get('token') == token
-                and value.get('expires', 0) > time.time())
+                and float(value.get('expires', 0)) > time.time())
 
-    def write(self, token, status, finish=False):
+    def write(
+            self, token: str, status: dict[str, Any],
+            finish: bool = False) -> bool:
         """Renew/release only our lease, never modifying a replacement job."""
         record = dict(status, token=token, expires=time.time() + LEASE_SECONDS)
         if self.redis:
@@ -150,14 +161,16 @@ class _Coordinator:
                 2, self.key + ':lease', self.key + ':status', token,
                 LEASE_SECONDS, json.dumps(record)))
 
-        def update(value):
+        def update(
+                value: dict[str, Any]
+        ) -> tuple[bool, Optional[dict[str, Any]]]:
             if value.get('token') != token:
                 return False, None
             return True, record
 
-        return self._file_update(update)
+        return bool(self._file_update(update))
 
-    def interrupt(self, record):
+    def interrupt(self, record: dict[str, Any]) -> None:
         """Mark a dead/expired owner without clobbering concurrent starts."""
         token = record.get('token')
         status = dict(record, state='interrupted', updated_at=_timestamp(),
@@ -175,6 +188,32 @@ class _Coordinator:
             self._file_update(lambda value: (
                 True, status if value.get('token') == token else None))
 
+    def cancel(self, record: dict[str, Any]) -> bool:
+        """Mark an active vocabulary job cancelled and revoke its lease."""
+        token = record.get('token')
+        now = _timestamp()
+        status = dict(
+            record, token='', state='cancelled', expires=0,
+            updated_at=now, finished_at=now)
+        if self.redis:
+            return bool(self.redis.eval(
+                "local s = redis.call('get', KEYS[2]); "
+                "if not s or cjson.decode(s).token ~= ARGV[1] "
+                "then return 0 end "
+                "redis.call('del', KEYS[1]); "
+                "redis.call('set', KEYS[2], ARGV[2]); return 1",
+                2, self.key + ':lease', self.key + ':status', token,
+                json.dumps(status)))
+
+        def update(
+                value: dict[str, Any]
+        ) -> tuple[bool, Optional[dict[str, Any]]]:
+            if value.get('token') != token:
+                return False, None
+            return True, status
+
+        return bool(self._file_update(update))
+
 
 class _OwnedCache:
     """Fence memoized writes, including responses from a stalled old worker.
@@ -185,15 +224,19 @@ class _OwnedCache:
     File cache writes use the same token guard under the durable status lock.
     """
 
-    def __init__(self, backend, coordinator, token):
+    def __init__(
+            self, backend: Any, coordinator: _Coordinator,
+            token: str) -> None:
         self.backend = backend
         self.coordinator = coordinator
         self.token = token
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         return getattr(self.backend, name)
 
-    def set(self, key, value, timeout=None):
+    def set(
+            self, key: str, value: Any,
+            timeout: Optional[int] = None) -> Any:
         coordinator = self.coordinator
         if coordinator.redis:
             ttl = self.backend._normalize_timeout(timeout)
@@ -210,24 +253,29 @@ class _OwnedCache:
                 self.token, self.backend._get_prefix() + key,
                 self.backend.serializer.dumps(value), ttl)
         else:
-            def update(record):
+            def update(
+                    record: dict[str, Any]
+            ) -> tuple[bool, Optional[dict[str, Any]]]:
                 if record.get('token') != self.token:
                     return False, None
-                return self.backend.set(key, value, timeout), None
+                return bool(self.backend.set(key, value, timeout)), None
 
             result = coordinator._file_update(update)
         if not result:
             raise LeaseLost('Vocabulary refresh cache write rejected')
         return result
 
-    def set_many(self, mapping, timeout=None):
+    def set_many(
+            self, mapping: dict[str, Any],
+            timeout: Optional[int] = None) -> list[str]:
         return [key for key, value in mapping.items()
                 if self.set(key, value, timeout)]
 
 
-def get_vocabulary_cache_status() -> dict:
+def get_vocabulary_cache_status() -> dict[str, Any]:
     """Return public progress, detecting dead workers without request hooks."""
-    coordinator = _Coordinator(current_app._get_current_object())
+    app: Any = current_app._get_current_object()  # type: ignore[attr-defined]
+    coordinator = _Coordinator(app)
     record = coordinator.read()
     if record.get('state') in ACTIVE_STATES:
         if coordinator.redis:
@@ -253,7 +301,8 @@ def start_vocabulary_refresh() -> bool:
     Startup errors release only this job's lease and are propagated to the
     caller. Credentials come from application configuration, never arguments.
     """
-    coordinator = _Coordinator(current_app._get_current_object())
+    app: Any = current_app._get_current_object()  # type: ignore[attr-defined]
+    coordinator = _Coordinator(app)
     fd = coordinator.host_lock()
     if fd is None:
         return False
@@ -266,12 +315,19 @@ def start_vocabulary_refresh() -> bool:
         acquired = coordinator.acquire(token, status)
         if not acquired:
             return False
-        subprocess.Popen(
-            [sys.executable, str(ROOT / 'warm_vocabulary_cache.py'),
-             '--job-token', token, '--lock-fd', str(fd)],
-            cwd=str(ROOT), pass_fds=(fd,), start_new_session=True,
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL)
+        log_path = coordinator.directory / 'worker.log'
+        with open(log_path, 'ab') as log_file:
+            proc = subprocess.Popen(
+                [sys.executable, str(ROOT / 'warm_vocabulary_cache.py'),
+                 '--job-token', token, '--lock-fd', str(fd)],
+                cwd=str(ROOT), pass_fds=(fd,), start_new_session=True,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=log_file)
+        pid = getattr(proc, 'pid', None)
+        if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+            (coordinator.directory / 'worker.pid').write_text(
+                str(pid), encoding='utf-8')
+        track_child_process(proc)
         return True
     except Exception:
         if acquired:
@@ -283,19 +339,38 @@ def start_vocabulary_refresh() -> bool:
         os.close(fd)
 
 
-def collect_vocabulary_ids(tree: dict) -> list[int]:
+def cancel_vocabulary_refresh() -> bool:
+    """Stop an active vocabulary refresh job and revoke its lease."""
+    app: Any = current_app._get_current_object()  # type: ignore[attr-defined]
+    coordinator = _Coordinator(app)
+    record = coordinator.read()
+    if record.get('state') not in ACTIVE_STATES:
+        return False
+    pid_path = coordinator.directory / 'worker.pid'
+    try:
+        raw_pid = pid_path.read_text(encoding='utf-8').strip()
+        pid = int(raw_pid) if raw_pid.isdigit() else 0
+        if pid > 0 and pid != os.getpid():
+            os.kill(pid, signal.SIGTERM)
+    except OSError:
+        pass
+    pid_path.unlink(missing_ok=True)
+    return coordinator.cancel(record)
+
+
+def collect_vocabulary_ids(tree: dict[str, Any]) -> list[int]:
     """Iteratively collect unique positive IDs from all six category trees."""
-    ids = set()
-    pending = [node for category in CATEGORIES
-               for node in tree.get(category, [])]
-    seen = set()
+    ids: set[int] = set()
+    pending: list[Any] = [
+        node for category in CATEGORIES for node in tree.get(category, [])]
+    seen: set[int] = set()
     while pending:
         node = pending.pop()
         if not isinstance(node, dict) or id(node) in seen:
             continue
         seen.add(id(node))
         id_ = node.get('id')
-        if type(id_) is int and id_ > 0:
+        if isinstance(id_, int) and not isinstance(id_, bool) and id_ > 0:
             ids.add(id_)
         children = node.get('children', [])
         if isinstance(children, list):
@@ -306,29 +381,32 @@ def collect_vocabulary_ids(tree: dict) -> list[int]:
 _retry = retry_transient
 
 
-def _api_context(app):
+def _api_context(_app: Flask) -> None:
     set_api_headers()
 
 
-def run_vocabulary_refresh(token: str, lock_fd: int) -> dict:
+def run_vocabulary_refresh(token: str, lock_fd: int) -> dict[str, Any]:
     """Warm memoized data directly, with two contexts and a renewable lease.
 
     The inherited flock is held until every detail task has stopped. Lost
     Redis ownership terminates the process immediately, including in-flight
     threads, before the old worker can continue writing after lease expiry.
     """
-    app = current_app._get_current_object()
+    app: Any = current_app._get_current_object()  # type: ignore[attr-defined]
     coordinator = _Coordinator(app)
     status = coordinator.read()
     mutex = threading.Lock()
     stop = threading.Event()
+    last_publish = 0.0
 
-    def publish(finish=False):
+    def publish(finish: bool = False) -> None:
+        nonlocal last_publish
+        last_publish = time.monotonic()
         status['updated_at'] = _timestamp()
         if not coordinator.write(token, status, finish):
             raise LeaseLost('Vocabulary refresh lease lost')
 
-    def heartbeat():
+    def heartbeat() -> None:
         with app.app_context():
             while not stop.wait(HEARTBEAT_SECONDS):
                 try:
@@ -336,9 +414,9 @@ def run_vocabulary_refresh(token: str, lock_fd: int) -> dict:
                         publish()
                 except Exception:
                     # Fail closed while there is still ample lease time.
-                    return os._exit(1)
+                    os._exit(1)
 
-    def detail(id_):
+    def detail(id_: int) -> None:
         with app.app_context():
             _api_context(app)
             if not coordinator.owns(token):
@@ -347,7 +425,7 @@ def run_vocabulary_refresh(token: str, lock_fd: int) -> dict:
             if not coordinator.owns(token):
                 raise LeaseLost('Vocabulary refresh lease lost')
 
-    thread = None
+    thread: Optional[threading.Thread] = None
     backend = cache.cache
     try:
         if status.get('token') != token or not coordinator.owns(token):
@@ -380,7 +458,9 @@ def run_vocabulary_refresh(token: str, lock_fd: int) -> dict:
                     key = 'failed'
                 with mutex:
                     status[key] += 1
-                    publish()
+                    if time.monotonic() - last_publish >= (
+                            PUBLISH_INTERVAL_SECONDS):
+                        publish()
         status['state'] = 'partial' if status['failed'] else 'completed'
     except LeaseLost:
         raise
@@ -397,5 +477,6 @@ def run_vocabulary_refresh(token: str, lock_fd: int) -> dict:
                 publish(finish=True)
         finally:
             app.extensions['cache'][cache] = backend
+            (coordinator.directory / 'worker.pid').unlink(missing_ok=True)
             os.close(lock_fd)
     return {key: status[key] for key in _empty_status()}

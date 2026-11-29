@@ -43,31 +43,47 @@ ROOT_PATH = Path(__file__).parent.parent
 API_URL = 'https://thanados.openatlas.eu/api/'
 API_PROXY = ''  # Optional proxy for API requests
 API_TOKEN = ''
+PUBLIC_BASE_URL = ''
 MAPTILER_API_KEY = os.environ.get('MAPTILER_API_KEY', '')
 
-CACHE_DEFAULT_TIMEOUT = 360000
+CACHE_DEFAULT_TIMEOUT = 14 * 86400
+ENTITY_CACHE_MAX_AGE_DAYS = 7
+CACHE_KEY_PREFIX = 'histarchexplorer:'
+CONFIG_CACHE_TIMEOUT = 300
+BROWSE_CACHE_TIMEOUT = 1800
 
 
 def redis_available(url: str = "redis://127.0.0.1:6379/0") -> bool:
     if redis is None:
         return False
 
+    client = None
     try:
-        r = redis.from_url(url)  # type: ignore
-        r.ping()
+        client = redis.from_url(
+            url, socket_connect_timeout=1, socket_timeout=1)
+        client.ping()
         return True
     except Exception:
         return False
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
 
 
 if redis_available():
     CACHE_TYPE = "RedisCache"
     CACHE_REDIS_URL = "redis://127.0.0.1:6379/0"
 else:
+    _FALLBACK_CACHE_DIR = ROOT_PATH / 'instance' / 'flask-cache'
+    _FALLBACK_CACHE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(_FALLBACK_CACHE_DIR, 0o700)
     CACHE_TYPE = "FileSystemCache"
-    CACHE_DIR = '/tmp/flask-cache'
+    CACHE_DIR = str(_FALLBACK_CACHE_DIR)
     CACHE_THRESHOLD = 200000
-    CACHE_DEFAULT_TIMEOUT = 360000  # ensure fallback uses same TTL
+    CACHE_DEFAULT_TIMEOUT = 14 * 86400  # ensure fallback uses same TTL
 
 # Data handling
 CLASSES_TO_SKIP = {  # Entity classes excluded from processing

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-29 17:24+0100\n"
+"POT-Creation-Date: 2026-11-29 21:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,92 +17,92 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.17.0\n"
 
-#: api/util.py:43 api/util.py:45 api/util.py:46 api/util.py:51
-#: templates/search.html:24 templates/search.html:225 templates/search.html:226
+#: api/util.py:45 api/util.py:47 api/util.py:48 api/util.py:53
+#: templates/search.html:24 templates/search.html:228 templates/search.html:229
 msgid "BC"
 msgstr ""
 
-#: api/util.py:43 api/util.py:45 api/util.py:46 templates/search.html:25
-#: templates/search.html:228 templates/search.html:229
-#: templates/search.html:230
+#: api/util.py:45 api/util.py:47 api/util.py:48 templates/search.html:25
+#: templates/search.html:231 templates/search.html:232
+#: templates/search.html:233
 msgid "AD"
 msgstr ""
 
-#: api/util.py:149
+#: api/util.py:140
 msgid "other"
 msgstr ""
 
-#: forms/admin.py:12 templates/admin/maps.html:33
+#: forms/admin.py:15
+msgid "URI must use http:// or https://."
+msgstr ""
+
+#: forms/admin.py:20 templates/admin/maps.html:33
 msgid "name"
 msgstr ""
 
-#: forms/admin.py:13 templates/admin/maps.html:45
+#: forms/admin.py:21 templates/admin/maps.html:45
 msgid "Display Name"
 msgstr ""
 
-#: forms/admin.py:14
+#: forms/admin.py:22
 msgid "order"
 msgstr ""
 
-#: forms/admin.py:16 templates/admin/maps.html:59
+#: forms/admin.py:24 templates/admin/maps.html:59
 msgid "Leaflet Tile Layer String"
 msgstr ""
 
-#: forms/admin.py:22
-msgid "case study hierarchy ID"
-msgstr ""
-
-#: forms/admin.py:24
+#: forms/admin.py:29
 msgid "Deactivate Darkmode"
 msgstr ""
 
-#: forms/admin.py:25
+#: forms/admin.py:30
 msgid "Deactivate Language Selector"
 msgstr ""
 
-#: forms/admin.py:26
+#: forms/admin.py:31
 msgid "Activate Access Restriction"
 msgstr ""
 
-#: forms/admin.py:27 templates/admin/general_settings.html:90
+#: forms/admin.py:32 templates/admin/general_settings.html:58
 msgid "available languages"
 msgstr ""
 
-#: forms/admin.py:28
+#: forms/admin.py:33
 msgid "preferred language"
 msgstr ""
 
-#: forms/admin.py:32 templates/admin/license_management.html:38
+#: forms/admin.py:37 templates/admin/license_management.html:38
 msgid "SPDX ID"
 msgstr ""
 
-#: forms/admin.py:33
+#: forms/admin.py:39
 msgid "URI"
 msgstr ""
 
-#: forms/admin.py:34 templates/admin/license_management.html:37
-#: templates/admin/predefined_filter.html:106
+#: forms/admin.py:40 templates/admin/license_management.html:37
+#: templates/admin/predefined_filter.html:108
 msgid "Label"
 msgstr ""
 
-#: forms/admin.py:36 templates/admin/license_management.html:39
+#: forms/admin.py:42 templates/admin/license_management.html:39
 msgid "Category"
 msgstr ""
 
-#: forms/admin.py:42
+#: forms/admin.py:48
 msgid "file"
 msgstr ""
 
-#: forms/admin.py:52 templates/about.html:203 templates/tabs/feature.html:100
-#: templates/tabs/overview.html:12 templates/util/cite/modal.html:37
+#: forms/admin.py:58 templates/about.html:203 templates/tabs/feature.html:100
+#: templates/tabs/overview.html:10 templates/util/cite/modal.html:37
 msgid "License"
 msgstr ""
 
-#: forms/admin.py:55
+#: forms/admin.py:61
 msgid "Attribution"
 msgstr ""
 
-#: forms/admin.py:60
+#: forms/admin.py:66
 msgid "New Name"
 msgstr ""
 
@@ -122,229 +122,229 @@ msgstr ""
 msgid "login"
 msgstr ""
 
-#: services/statistics.py:11
+#: services/statistics.py:13
 msgid "Place"
 msgstr ""
 
-#: services/statistics.py:17
+#: services/statistics.py:19
 msgid "Feature"
 msgstr ""
 
-#: services/statistics.py:23
+#: services/statistics.py:25
 msgid "Stratigraphic Unit"
 msgstr ""
 
-#: services/statistics.py:29
+#: services/statistics.py:31
 msgid "Artifact"
 msgstr ""
 
-#: services/statistics.py:35
+#: services/statistics.py:37
 msgid "Human Remains"
 msgstr ""
 
-#: services/statistics.py:41
+#: services/statistics.py:43
 msgid "Person"
 msgstr ""
 
-#: services/statistics.py:47
+#: services/statistics.py:49
 msgid "Group"
 msgstr ""
 
-#: services/statistics.py:53
+#: services/statistics.py:55
 msgid "Acquisition"
 msgstr ""
 
-#: services/statistics.py:59
+#: services/statistics.py:61
 msgid "Event"
 msgstr ""
 
-#: services/statistics.py:65
+#: services/statistics.py:67
 msgid "Activity"
 msgstr ""
 
-#: services/statistics.py:71
+#: services/statistics.py:73
 msgid "Creation"
 msgstr ""
 
-#: services/statistics.py:77
+#: services/statistics.py:79
 msgid "Move"
 msgstr ""
 
-#: services/statistics.py:83
+#: services/statistics.py:85
 msgid "Production"
 msgstr ""
 
-#: services/statistics.py:89
+#: services/statistics.py:91
 msgid "Modification"
 msgstr ""
 
-#: services/statistics.py:95
+#: services/statistics.py:97
 msgid "Source"
 msgstr ""
 
-#: services/statistics.py:101
+#: services/statistics.py:103
 msgid "Bibliography"
 msgstr ""
 
-#: services/statistics.py:107
+#: services/statistics.py:109
 msgid "External Reference"
 msgstr ""
 
-#: services/statistics.py:113
+#: services/statistics.py:115
 msgid "Edition"
 msgstr ""
 
-#: services/statistics.py:119
+#: services/statistics.py:121
 msgid "File"
 msgstr ""
 
-#: services/statistics.py:125 templates/admin/cache.html:59
-#: templates/admin/manage_publications.html:47
-#: templates/admin/manage_publications.html:164 templates/publications.html:29
+#: services/statistics.py:127 templates/admin/cache.html:59
+#: templates/admin/manage_publications.html:53
+#: templates/admin/manage_publications.html:172 templates/publications.html:29
 msgid "Type"
 msgstr ""
 
-#: services/statistics.py:133 templates/about.html:523 templates/index.html:214
+#: services/statistics.py:135 templates/about.html:523 templates/index.html:214
 msgid "Places"
 msgstr ""
 
-#: services/statistics.py:134
+#: services/statistics.py:136
 msgid "Sites & Cemeteries"
 msgstr ""
 
-#: services/statistics.py:136
+#: services/statistics.py:138
 msgid ""
 "Archaeological sites, cemeteries, churches, and settlement structures "
 "with coordinates."
 msgstr ""
 
-#: services/statistics.py:138
+#: services/statistics.py:140
 msgid "Browse places"
 msgstr ""
 
-#: services/statistics.py:143
+#: services/statistics.py:145
 msgid "Features"
 msgstr ""
 
-#: services/statistics.py:144
+#: services/statistics.py:146
 msgid "Features & Structures"
 msgstr ""
 
-#: services/statistics.py:146
+#: services/statistics.py:148
 msgid ""
 "Grave constructions, burials, anthropological features, and stratigraphic"
 " units."
 msgstr ""
 
-#: services/statistics.py:148
+#: services/statistics.py:150
 msgid "Browse features"
 msgstr ""
 
-#: services/statistics.py:153
+#: services/statistics.py:155
 msgid "Items"
 msgstr ""
 
-#: services/statistics.py:154
+#: services/statistics.py:156
 msgid "Material Culture"
 msgstr ""
 
-#: services/statistics.py:156
+#: services/statistics.py:158
 msgid ""
 "Archaeological artifacts, jewelry, ceramics, weapons, dress accessories, "
 "and skeletal remains."
 msgstr ""
 
-#: services/statistics.py:158
+#: services/statistics.py:160
 msgid "Browse items"
 msgstr ""
 
-#: services/statistics.py:163
+#: services/statistics.py:165
 msgid "Actors"
 msgstr ""
 
-#: services/statistics.py:164
+#: services/statistics.py:166
 msgid "Actors & Groups"
 msgstr ""
 
-#: services/statistics.py:166
+#: services/statistics.py:168
 msgid "Historical persons, individuals, institutions, and social groups."
 msgstr ""
 
-#: services/statistics.py:168
+#: services/statistics.py:170
 msgid "Browse actors"
 msgstr ""
 
-#: services/statistics.py:173
+#: services/statistics.py:175
 msgid "Events"
 msgstr ""
 
-#: services/statistics.py:174
+#: services/statistics.py:176
 msgid "Events & Activities"
 msgstr ""
 
-#: services/statistics.py:176
+#: services/statistics.py:178
 msgid ""
 "Historical events, archaeological activities, productions, movements, and"
 " acquisitions."
 msgstr ""
 
-#: services/statistics.py:178
+#: services/statistics.py:180
 msgid "Browse events"
 msgstr ""
 
-#: services/statistics.py:183
+#: services/statistics.py:185
 msgid "Sources"
 msgstr ""
 
-#: services/statistics.py:184
+#: services/statistics.py:186
 msgid "Sources & Literature"
 msgstr ""
 
-#: services/statistics.py:186
+#: services/statistics.py:188
 msgid ""
 "Specialized bibliography, primary sources, and links to external "
 "authority files."
 msgstr ""
 
-#: services/statistics.py:188
+#: services/statistics.py:190
 msgid "View sources"
 msgstr ""
 
-#: services/statistics.py:193
+#: services/statistics.py:195
 msgid "Files"
 msgstr ""
 
-#: services/statistics.py:194
+#: services/statistics.py:196
 msgid "Media & 3D"
 msgstr ""
 
-#: services/statistics.py:196
+#: services/statistics.py:198
 msgid "Digital media assets, photographs, drawings, and 3D models of entities."
 msgstr ""
 
-#: services/statistics.py:198
+#: services/statistics.py:200
 msgid "Browse media"
 msgstr ""
 
-#: services/statistics.py:203
+#: services/statistics.py:205
 msgid "Types"
 msgstr ""
 
-#: services/statistics.py:204
+#: services/statistics.py:206
 msgid "Typology & Vocabulary"
 msgstr ""
 
-#: services/statistics.py:206
+#: services/statistics.py:208
 msgid ""
 "Controlled vocabularies, typological classifications, and hierarchical "
 "concepts."
 msgstr ""
 
-#: services/statistics.py:208
+#: services/statistics.py:210
 msgid "Browse types"
 msgstr ""
 
-#: services/statistics.py:513
+#: services/statistics.py:512
 msgid "Explore topic"
 msgstr ""
 
@@ -352,7 +352,7 @@ msgstr ""
 msgid "Back to the entity"
 msgstr ""
 
-#: templates/_macros.html:59 templates/entity.html:95 templates/entity.html:115
+#: templates/_macros.html:59 templates/entity.html:53 templates/entity.html:73
 msgid "Loading"
 msgstr ""
 
@@ -498,7 +498,7 @@ msgstr ""
 msgid "Dating density"
 msgstr ""
 
-#: templates/about.html:509 templates/index.html:200 templates/search.html:29
+#: templates/about.html:509 templates/index.html:200 templates/search.html:32
 #: utils/view_util.py:17
 msgid "entities"
 msgstr ""
@@ -528,7 +528,7 @@ msgid "Full Map View"
 msgstr ""
 
 #: templates/about.html:561 templates/about.html:721 templates/index.html:253
-#: templates/search.html:393
+#: templates/search.html:409
 msgid "Loading..."
 msgstr ""
 
@@ -556,7 +556,7 @@ msgstr ""
 msgid "Further Projects in the Network"
 msgstr ""
 
-#: templates/about.html:603 templates/admin/projects_content.html:38
+#: templates/about.html:603 templates/admin/projects_content.html:32
 msgid "Main Project"
 msgstr ""
 
@@ -583,7 +583,7 @@ msgstr ""
 msgid "Copy citation"
 msgstr ""
 
-#: templates/about.html:691 templates/admin.html:43
+#: templates/about.html:691 views/admin/common.py:98
 msgid "Legal Notice"
 msgstr ""
 
@@ -595,157 +595,12 @@ msgstr ""
 msgid "Relations & Roles"
 msgstr ""
 
-#: templates/about.html:728 templates/admin/partials/modal_add_entry.html:10
+#: templates/about.html:728 templates/admin/base.html:77
+#: templates/admin/partials/modal_add_entry.html:10
 #: templates/admin/partials/modal_delete_confirm.html:7
 #: templates/admin/partials/modal_image_selector.html:9
 #: templates/publications.html:153 templates/util/cite/modal.html:84
 msgid "Close"
-msgstr ""
-
-#: templates/admin.html:13
-msgid "admin options"
-msgstr ""
-
-#: templates/admin.html:18 templates/admin.html:19
-msgid "logout"
-msgstr ""
-
-#: templates/admin.html:30
-msgid "General Settings"
-msgstr ""
-
-#: templates/admin.html:31
-msgid "Visibility Settings"
-msgstr ""
-
-#: templates/admin.html:32 templates/admin.html:141
-msgid "Class colors"
-msgstr ""
-
-#: templates/admin.html:33
-msgid "Type Divisions"
-msgstr ""
-
-#: templates/admin.html:34 templates/admin.html:179
-msgid "Predefined Filters"
-msgstr ""
-
-#: templates/admin.html:35
-msgid "External Identifiers"
-msgstr ""
-
-#: templates/admin.html:36
-msgid "Projects"
-msgstr ""
-
-#: templates/admin.html:37
-msgid "Stakeholders"
-msgstr ""
-
-#: templates/admin.html:38
-msgid "Content"
-msgstr ""
-
-#: templates/admin.html:39
-msgid "Start page"
-msgstr ""
-
-#: templates/admin.html:40
-msgid "About"
-msgstr ""
-
-#: templates/admin.html:41 templates/publications.html:6 utils/view_util.py:62
-msgid "Publications"
-msgstr ""
-
-#: templates/admin.html:42 utils/view_util.py:65
-msgid "Outcome"
-msgstr ""
-
-#: templates/admin.html:44
-msgid "Footer"
-msgstr ""
-
-#: templates/admin.html:45 templates/index.html:57 templates/index.html:61
-#: templates/publications.html:13 templates/search.html:76
-msgid "Search"
-msgstr ""
-
-#: templates/admin.html:46 templates/admin/vocabulary_settings.html:4
-#: utils/view_util.py:59
-msgid "Vocabulary"
-msgstr ""
-
-#: templates/admin.html:47
-msgid "File Management"
-msgstr ""
-
-#: templates/admin.html:48 templates/admin/logo_management.html:3
-msgid "Logo Management"
-msgstr ""
-
-#: templates/admin.html:49
-msgid "Icons"
-msgstr ""
-
-#: templates/admin.html:50
-msgid "Assets"
-msgstr ""
-
-#: templates/admin.html:51
-msgid "Team"
-msgstr ""
-
-#: templates/admin.html:52
-msgid "Licenses"
-msgstr ""
-
-#: templates/admin.html:53
-msgid "Maps"
-msgstr ""
-
-#: templates/admin.html:54
-msgid "Cache Options"
-msgstr ""
-
-#: templates/admin.html:55
-msgid "Database Interface"
-msgstr ""
-
-#: templates/admin.html:107
-msgid "general settings"
-msgstr ""
-
-#: templates/admin.html:128
-msgid "visibility settings"
-msgstr ""
-
-#: templates/admin.html:154
-msgid "type divisions"
-msgstr ""
-
-#: templates/admin.html:167 templates/tabs/overview.html:17
-msgid "external identifiers"
-msgstr ""
-
-#: templates/admin.html:192
-msgid "cache options"
-msgstr ""
-
-#: templates/admin.html:256 templates/admin/index_page_options.html:3
-msgid "index page options"
-msgstr ""
-
-#: templates/admin.html:278
-msgid "File Management Overview"
-msgstr ""
-
-#: templates/admin.html:279
-msgid "Select a file management section from the sidebar to start editing."
-msgstr ""
-
-#: templates/admin.html:331
-msgid "maps"
 msgstr ""
 
 #: templates/index.html:36
@@ -758,11 +613,17 @@ msgstr ""
 msgid "Search sites, features, finds, or literature..."
 msgstr ""
 
+#: templates/index.html:57 templates/index.html:61
+#: templates/publications.html:13 templates/search.html:79
+#: views/admin/common.py:237
+msgid "Search"
+msgstr ""
+
 #: templates/index.html:58
 msgid "Searching..."
 msgstr ""
 
-#: templates/index.html:59 templates/search.html:416
+#: templates/index.html:59 templates/search.html:432
 msgid "No results found"
 msgstr ""
 
@@ -810,13 +671,18 @@ msgstr ""
 msgid "Outcome Test Page"
 msgstr ""
 
+#: templates/publications.html:6 utils/view_util.py:64
+#: views/admin/common.py:137
+msgid "Publications"
+msgstr ""
+
 #: templates/publications.html:15
 msgid "Title, author..."
 msgstr ""
 
-#: templates/admin/manage_publications.html:43
-#: templates/admin/manage_publications.html:99
-#: templates/admin/manage_publications.html:160 templates/publications.html:18
+#: templates/admin/manage_publications.html:49
+#: templates/admin/manage_publications.html:105
+#: templates/admin/manage_publications.html:168 templates/publications.html:18
 msgid "Year"
 msgstr ""
 
@@ -872,19 +738,19 @@ msgstr ""
 msgid "Unnamed"
 msgstr ""
 
-#: templates/search.html:18 templates/search.html:293
+#: templates/search.html:18 templates/search.html:296
 msgid "All Classes"
 msgstr ""
 
-#: templates/search.html:19 templates/search.html:139
+#: templates/search.html:19 templates/search.html:142
 msgid "All Case Studies"
 msgstr ""
 
-#: templates/search.html:20 templates/search.html:395
+#: templates/search.html:20 templates/search.html:411
 msgid "Searching OpenAtlas repository..."
 msgstr ""
 
-#: templates/search.html:21 templates/search.html:404
+#: templates/search.html:21 templates/search.html:420
 msgid "Could not load search results. Please try again."
 msgstr ""
 
@@ -896,313 +762,341 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: templates/search.html:26 templates/search.html:164
-msgid "Any period"
+#: templates/search.html:26
+msgid "Page"
 msgstr ""
 
 #: templates/search.html:27
-msgid "from"
+msgid "Previous"
 msgstr ""
 
 #: templates/search.html:28
+msgid "Next"
+msgstr ""
+
+#: templates/search.html:29 templates/search.html:167
+msgid "Any period"
+msgstr ""
+
+#: templates/search.html:30
+msgid "from"
+msgstr ""
+
+#: templates/search.html:31
 msgid "until"
 msgstr ""
 
-#: templates/search.html:40
+#: templates/search.html:43
 msgid "OpenAtlas Discovery Engine"
 msgstr ""
 
-#: templates/search.html:44
+#: templates/search.html:47
 msgid "Advanced Research Search"
 msgstr ""
 
-#: templates/search.html:47
+#: templates/search.html:50
 msgid ""
 "Query archaeological sites, features, finds, actors, and sources across "
 "projects and periods."
 msgstr ""
 
-#: templates/search.html:64
+#: templates/search.html:67
 msgid "Search by name, place, or phonetic match (optional)..."
 msgstr ""
 
-#: templates/search.html:65
+#: templates/search.html:68
 msgid "Search query"
 msgstr ""
 
-#: templates/search.html:69 templates/search.html:70
+#: templates/search.html:72 templates/search.html:73
 msgid "Clear search term"
 msgstr ""
 
-#: templates/search.html:99
+#: templates/search.html:102
 msgid "Search Filters & Parameters"
 msgstr ""
 
-#: templates/search.html:101
+#: templates/search.html:104
 msgid "Combine case studies, optional entity classes, and chronological bounds."
 msgstr ""
 
-#: templates/search.html:113
+#: templates/search.html:116
 msgid "Reset all"
 msgstr ""
 
-#: templates/search.html:124 templates/search.html:134
+#: templates/search.html:127 templates/search.html:137
 msgid "Case Studies"
 msgstr ""
 
-#: templates/search.html:127
+#: templates/search.html:130
 msgid "Multi-select"
 msgstr ""
 
-#: templates/search.html:131
+#: templates/search.html:134
 msgid ""
 "Restrict search to specific research projects or search across all "
 "corpora."
 msgstr ""
 
-#: templates/search.html:159
+#: templates/search.html:162
 msgid "Timespan Chooser"
 msgstr ""
 
-#: templates/search.html:169
+#: templates/search.html:172
 msgid "Clear timespan"
 msgstr ""
 
-#: templates/search.html:179
+#: templates/search.html:182
 msgid "All Periods"
 msgstr ""
 
-#: templates/search.html:183
+#: templates/search.html:186
 msgid "Prehistory (1000 BC – 1 BC)"
 msgstr ""
 
-#: templates/search.html:187
+#: templates/search.html:190
 msgid "Antiquity (1 – 500 AD)"
 msgstr ""
 
-#: templates/search.html:191
+#: templates/search.html:194
 msgid "Early Middle Ages (500 – 1050)"
 msgstr ""
 
-#: templates/search.html:195
+#: templates/search.html:198
 msgid "High/Late Middle Ages (1050 – 1500)"
 msgstr ""
 
-#: templates/search.html:199
+#: templates/search.html:202
 msgid "Modern Era (1500 – 2000)"
 msgstr ""
 
-#: templates/search.html:214
+#: templates/search.html:217
 msgid "Start Year Slider"
 msgstr ""
 
-#: templates/search.html:222
+#: templates/search.html:225
 msgid "End Year Slider"
 msgstr ""
 
-#: templates/search.html:239 templates/search.html:248
+#: templates/search.html:242 templates/search.html:251
 msgid "Start Year"
 msgstr ""
 
-#: templates/search.html:247
+#: templates/search.html:250
 msgid "e.g. -500 or 750"
 msgstr ""
 
-#: templates/search.html:250 templates/search.html:267
+#: templates/search.html:253 templates/search.html:270
 msgid "BC/AD"
 msgstr ""
 
-#: templates/search.html:256 templates/search.html:265
+#: templates/search.html:259 templates/search.html:268
 msgid "End Year"
 msgstr ""
 
-#: templates/search.html:264
+#: templates/search.html:267
 msgid "e.g. 1050"
 msgstr ""
 
-#: templates/search.html:280 templates/search.html:288
+#: templates/search.html:283 templates/search.html:291
 msgid "Entity Class"
 msgstr ""
 
-#: templates/search.html:283
+#: templates/search.html:286
 msgid "Optional — leave on \"All Classes\" to include every entity type"
 msgstr ""
 
-#: templates/search.html:319
+#: templates/search.html:322
 msgid "Search Results"
 msgstr ""
 
-#: templates/search.html:324
+#: templates/search.html:327
 msgid "Showing matching entities from OpenAtlas API v1"
 msgstr ""
 
-#: templates/search.html:341
+#: templates/search.html:344
 msgid "Filter current table..."
 msgstr ""
 
-#: templates/search.html:342
+#: templates/search.html:345
 msgid "Filter current table"
 msgstr ""
 
-#: templates/search.html:348
+#: templates/search.html:351
 msgid "Sort"
 msgstr ""
 
-#: templates/search.html:351
+#: templates/search.html:354
 msgid "Name"
 msgstr ""
 
-#: templates/search.html:352
+#: templates/search.html:355
 msgid "Start Date"
 msgstr ""
 
-#: templates/search.html:353
+#: templates/search.html:356
 msgid "End Date"
 msgstr ""
 
-#: templates/search.html:359
+#: templates/search.html:362
 msgid "Toggle ascending/descending order"
 msgstr ""
 
-#: templates/search.html:367
+#: templates/search.html:370
 msgid "Rows"
 msgstr ""
 
-#: templates/search.html:380
+#: templates/search.html:383
 msgid "Export table to CSV"
 msgstr ""
 
-#: templates/search.html:407
+#: templates/search.html:397 templates/search.html:477
+msgid "Search result pages"
+msgstr ""
+
+#: templates/search.html:423
 msgid "Retry"
 msgstr ""
 
-#: templates/search.html:418
+#: templates/search.html:434
 msgid ""
 "Try broadening your search term, clearing the entity class filter, or "
 "expanding the timespan."
 msgstr ""
 
-#: templates/search.html:421
+#: templates/search.html:437
 msgid "Reset filters"
 msgstr ""
 
-#: templates/search.html:433
+#: templates/search.html:449
 msgid "Entity"
 msgstr ""
 
-#: templates/search.html:437
+#: templates/search.html:453
 msgid "Class"
 msgstr ""
 
-#: templates/search.html:440
+#: templates/search.html:456
 msgid "Timespan"
 msgstr ""
 
-#: templates/search.html:444
+#: templates/search.html:460
 msgid "Case Study"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:132 templates/search.html:445
+#: templates/admin/predefined_filter.html:134 templates/search.html:461
 msgid "Description"
 msgstr ""
 
-#: templates/search.html:446
+#: templates/search.html:462
 msgid "Action"
 msgstr ""
 
-#: templates/search.html:463
-msgid "Previous"
-msgstr ""
-
-#: templates/search.html:471
-msgid "Next"
-msgstr ""
-
-#: templates/admin/about_content.html:3
-msgid "about section content"
-msgstr ""
-
-#: templates/admin/about_content.html:4
-msgid "Work in progress"
-msgstr ""
-
-#: templates/admin/assets_management.html:3
-msgid "Asset Management"
-msgstr ""
-
-#: templates/admin/assets_management.html:5
-msgid ""
-"The assets are general files, which can be used in individual pages. "
-"These can be all data types; some can be displayed, while some can only "
-"be downloaded."
-msgstr ""
-
-#: templates/admin/assets_management.html:13
+#: templates/admin/assets_management.html:4
 msgid "Upload New Asset"
 msgstr ""
 
-#: templates/admin/assets_management.html:21
-#: templates/admin/icon_management.html:21
-#: templates/admin/logo_management.html:21
-#: templates/admin/team_management.html:21
+#: templates/admin/assets_management.html:12
+#: templates/admin/icon_management.html:13
+#: templates/admin/logo_management.html:12
+#: templates/admin/team_management.html:12
 msgid "Upload"
 msgstr ""
 
-#: templates/admin/assets_management.html:25
+#: templates/admin/assets_management.html:16
 msgid "Accepted formats: All files."
 msgstr ""
 
-#: templates/admin/assets_management.html:34
+#: templates/admin/assets_management.html:25
 msgid "Existing Assets"
 msgstr ""
 
-#: templates/admin/assets_management.html:60
-#: templates/admin/logo_management.html:52
-#: templates/admin/team_management.html:54 views/admin.py:177
-#: views/admin.py:802 views/admin.py:1775
+#: templates/admin/assets_management.html:54
+#: templates/admin/logo_management.html:44
+#: templates/admin/team_management.html:46 views/admin/common.py:40
 msgid "Select License..."
 msgstr ""
 
-#: templates/admin/assets_management.html:69
-#: templates/admin/logo_management.html:61
-#: templates/admin/team_management.html:65
+#: templates/admin/assets_management.html:63
+#: templates/admin/logo_management.html:53
+#: templates/admin/team_management.html:57
 msgid "Attribution (if any)..."
 msgstr ""
 
-#: templates/admin/assets_management.html:71
-#: templates/admin/logo_management.html:63
-#: templates/admin/team_management.html:68
+#: templates/admin/assets_management.html:65
+#: templates/admin/logo_management.html:55
+#: templates/admin/team_management.html:60
 msgid "Save License"
 msgstr ""
 
-#: templates/admin/assets_management.html:80
-#: templates/admin/logo_management.html:94
-#: templates/admin/team_management.html:77
+#: templates/admin/assets_management.html:74
+#: templates/admin/logo_management.html:88
+#: templates/admin/team_management.html:69
 msgid "New name..."
 msgstr ""
 
-#: templates/admin/assets_management.html:81
-#: templates/admin/logo_management.html:95
-#: templates/admin/team_management.html:78
+#: templates/admin/assets_management.html:75
+#: templates/admin/logo_management.html:89
+#: templates/admin/team_management.html:70
 msgid "Rename"
 msgstr ""
 
-#: templates/admin/assets_management.html:89
+#: templates/admin/assets_management.html:83
 msgid "Are you sure you want to delete this asset?"
 msgstr ""
 
-#: templates/admin/assets_management.html:90
-#: templates/admin/icon_management.html:53
-#: templates/admin/logo_management.html:104
-#: templates/admin/partials/entity_form.html:148
+#: templates/admin/assets_management.html:84
+#: templates/admin/icon_management.html:46
+#: templates/admin/logo_management.html:98
+#: templates/admin/partials/entity_form.html:150
 #: templates/admin/partials/modal_delete_confirm.html:13
-#: templates/admin/predefined_filter.html:36
-#: templates/admin/team_management.html:89
+#: templates/admin/predefined_filter.html:37
+#: templates/admin/team_management.html:81
 msgid "Delete"
 msgstr ""
 
-#: templates/admin/assets_management.html:99
+#: templates/admin/assets_management.html:93
 msgid "No assets have been uploaded yet."
+msgstr ""
+
+#: templates/admin/base.html:10
+msgid "Toggle admin navigation"
+msgstr ""
+
+#: templates/admin/base.html:15
+msgid "Admin Portal"
+msgstr ""
+
+#: templates/admin/base.html:20
+msgid "View site"
+msgstr ""
+
+#: templates/admin/base.html:29
+msgid "logout"
+msgstr ""
+
+#: templates/admin/base.html:30
+msgid "Logout"
+msgstr ""
+
+#: templates/admin/base.html:37
+msgid "Admin navigation"
+msgstr ""
+
+#: templates/admin/base.html:40 views/admin/common.py:420
+msgid "Overview"
+msgstr ""
+
+#: templates/admin/base.html:75
+msgid "Admin Navigation"
+msgstr ""
+
+#: templates/admin/base.html:94
+msgid "Admin"
+msgstr ""
+
+#: templates/admin/base.html:116
+msgid "Open live page"
 msgstr ""
 
 #: templates/admin/cache.html:2
@@ -1369,29 +1263,33 @@ msgstr ""
 msgid "clear cache"
 msgstr ""
 
-#: templates/admin/colors.html:62
+#: templates/admin/colors.html:65
 msgid "select a color"
 msgstr ""
 
-#: templates/admin/colors.html:71 templates/admin/legal_notice.html:29
-#: templates/admin/maps.html:94 templates/admin/partials/entity_form.html:247
+#: templates/admin/colors.html:74 templates/admin/legal_notice.html:26
+#: templates/admin/maps.html:93 templates/admin/partials/entity_form.html:248
 msgid "save"
 msgstr ""
 
-#: templates/admin/colors.html:77
+#: templates/admin/colors.html:80
 msgid "Manage Available Colors"
 msgstr ""
 
-#: templates/admin/colors.html:85
+#: templates/admin/colors.html:89
 msgid "are you sure you want to delete this color?"
 msgstr ""
 
-#: templates/admin/colors.html:97
+#: templates/admin/colors.html:102
 msgid "add new hex color"
 msgstr ""
 
-#: templates/admin/colors.html:106
+#: templates/admin/colors.html:111
 msgid "add color"
+msgstr ""
+
+#: templates/admin/dashboard.html:6
+msgid "PORTAL READINESS & STATUS"
 msgstr ""
 
 #: templates/admin/database.html:3
@@ -1399,19 +1297,19 @@ msgid "Database Backup"
 msgstr ""
 
 #: templates/admin/database.html:5
-msgid "Download a full SQL dump of the current database."
+msgid "Download a full custom-format dump of the current database."
 msgstr ""
 
 #: templates/admin/database.html:8
-msgid "Download SQL Dump"
+msgid "Download Database Dump"
 msgstr ""
 
 #: templates/admin/database.html:15
 msgid "Database Restore"
 msgstr ""
 
-#: templates/admin/database.html:17 templates/admin/database.html:38
-#: templates/admin/external_identifiers.html:34
+#: templates/admin/database.html:17 templates/admin/database.html:39
+#: templates/admin/external_identifiers.html:37
 msgid "Warning:"
 msgstr ""
 
@@ -1421,271 +1319,249 @@ msgid ""
 "be undone."
 msgstr ""
 
-#: templates/admin/database.html:24
-msgid "Select SQL Dump File"
-msgstr ""
-
-#: templates/admin/database.html:27
-msgid "Are you sure you want to overwrite the database?"
+#: templates/admin/database.html:25
+msgid "Select Dump File (.dump)"
 msgstr ""
 
 #: templates/admin/database.html:28
+msgid "Are you sure you want to overwrite the database?"
+msgstr ""
+
+#: templates/admin/database.html:29
 msgid "Restore Database"
 msgstr ""
 
-#: templates/admin/database.html:36
+#: templates/admin/database.html:37
 msgid "Database Reset"
 msgstr ""
 
-#: templates/admin/database.html:39
+#: templates/admin/database.html:40
 msgid ""
 "This will reset the entire database to the initial sample data. All "
 "custom data will be lost!"
 msgstr ""
 
-#: templates/admin/database.html:42
+#: templates/admin/database.html:43
 msgid "Resets the entire database"
 msgstr ""
 
-#: templates/admin/database.html:43
+#: templates/admin/database.html:44
 msgid "RESET DATABASE"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:13
+#: templates/admin/external_identifiers.html:16
 msgid "Missing from OpenAtlas"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:16
+#: templates/admin/external_identifiers.html:19
 msgid "ID:"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:19
+#: templates/admin/external_identifiers.html:22
 msgid "Disabled"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:35
+#: templates/admin/external_identifiers.html:38
 msgid "This external identifier is no longer present in the OpenAtlas database."
 msgstr ""
 
-#: templates/admin/external_identifiers.html:38
+#: templates/admin/external_identifiers.html:41
 msgid "Purge from System"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:47
+#: templates/admin/external_identifiers.html:50
 msgid "Metadata from OpenAtlas"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:50
+#: templates/admin/external_identifiers.html:53
 msgid "OpenAtlas ID"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:54
+#: templates/admin/external_identifiers.html:57
 msgid "Resolver URL"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:59
-#: templates/admin/external_identifiers.html:69
+#: templates/admin/external_identifiers.html:63
+#: templates/admin/external_identifiers.html:74
 #: templates/admin/partials/modal_image_selector.html:20
 #: templates/admin/partials/modal_image_selector.html:48
 #: templates/admin/partials/modal_image_selector.html:76
-#: templates/admin/predefined_filter.html:162
+#: templates/admin/predefined_filter.html:164
 msgid "None"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:64
+#: templates/admin/external_identifiers.html:68
 msgid "Website URL"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:78
+#: templates/admin/external_identifiers.html:83
 msgid "Configuration"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:86
+#: templates/admin/external_identifiers.html:91
 msgid "Disable display in Overview"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:92
-#: templates/admin/predefined_filter.html:160
-#: templates/admin/type_divisions.html:21
-#: templates/admin/type_divisions.html:202
+#: templates/admin/external_identifiers.html:97
+#: templates/admin/predefined_filter.html:162
+#: templates/admin/type_divisions.html:6 templates/admin/type_divisions.html:29
 msgid "Icon Type"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:105
-#: templates/admin/predefined_filter.html:163
-#: templates/admin/type_divisions.html:34
-#: templates/admin/type_divisions.html:215
+#: templates/admin/external_identifiers.html:110
+#: templates/admin/predefined_filter.html:165
+#: templates/admin/type_divisions.html:7 templates/admin/type_divisions.html:42
 msgid "Bootstrap Icon Class"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:116
-#: templates/admin/predefined_filter.html:164
-#: templates/admin/type_divisions.html:45
-#: templates/admin/type_divisions.html:225
+#: templates/admin/external_identifiers.html:121
+#: templates/admin/predefined_filter.html:166
+#: templates/admin/type_divisions.html:8 templates/admin/type_divisions.html:53
 msgid "SVG Icon File"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:122
-#: templates/admin/predefined_filter.html:171
-#: templates/admin/type_divisions.html:51
+#: templates/admin/external_identifiers.html:127
+#: templates/admin/predefined_filter.html:173
+#: templates/admin/type_divisions.html:59
 #: templates/admin/type_divisions.html:108
 msgid "Select Icon..."
 msgstr ""
 
-#: templates/admin/external_identifiers.html:138
-#: templates/admin/type_divisions.html:67
-#: templates/admin/type_divisions.html:239
+#: templates/admin/external_identifiers.html:144
+#: templates/admin/type_divisions.html:9 templates/admin/type_divisions.html:76
 msgid "Preview:"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:148
+#: templates/admin/external_identifiers.html:154
 msgid "Description (shown next to system name on hover)"
 msgstr ""
 
-#: templates/admin/external_identifiers.html:153
+#: templates/admin/external_identifiers.html:159
 msgid "Enter description..."
 msgstr ""
 
-#: templates/admin/external_identifiers.html:164
-#: templates/admin/type_divisions.html:93
+#: templates/admin/external_identifiers.html:170
+#: templates/admin/type_divisions.html:102
 msgid "SAVE CHANGES"
 msgstr ""
 
-#: templates/admin/footer_content_management.html:4
+#: templates/admin/footer_content_management.html:5
 msgid "Footer Order"
 msgstr ""
 
-#: templates/admin/footer_content_management.html:21
+#: templates/admin/footer_content_management.html:24
 msgid "Select Footer Logos"
 msgstr ""
 
-#: templates/admin/footer_content_management.html:38
+#: templates/admin/footer_content_management.html:44
 msgid "Add to Footer"
 msgstr ""
 
-#: templates/admin/footer_content_management.html:46
+#: templates/admin/footer_content_management.html:52
 msgid "Save Footer Selection"
 msgstr ""
 
-#: templates/admin/footer_content_management.html:48
-#: templates/admin/logo_management.html:113
+#: templates/admin/footer_content_management.html:54
+#: templates/admin/logo_management.html:107
 msgid "No logos have been uploaded yet."
 msgstr ""
 
-#: templates/admin/general_settings.html:11
-msgid "project configuration"
-msgstr ""
-
-#: templates/admin/general_settings.html:23
-msgid "Please enter a positive integer for the Case Study Hierarchy ID."
-msgstr ""
-
-#: templates/admin/general_settings.html:32
-msgid "This ID links your project to the central hierarchy."
-msgstr ""
-
-#: templates/admin/general_settings.html:44
+#: templates/admin/general_settings.html:12
 msgid "appearance & access"
 msgstr ""
 
-#: templates/admin/general_settings.html:55
+#: templates/admin/general_settings.html:23
 msgid "Disable the dark theme option for all users."
 msgstr ""
 
-#: templates/admin/general_settings.html:65
+#: templates/admin/general_settings.html:33
 msgid "Hide the language choice menu in the navbar."
 msgstr ""
 
-#: templates/admin/general_settings.html:75
+#: templates/admin/general_settings.html:43
 msgid "Only logged-in users can see the content."
 msgstr ""
 
-#: templates/admin/general_settings.html:85
+#: templates/admin/general_settings.html:53
 msgid "localization"
 msgstr ""
 
-#: templates/admin/general_settings.html:115
+#: templates/admin/general_settings.html:83
 msgid "The default language used when no other choice is made."
 msgstr ""
 
-#: templates/admin/general_settings.html:127
-#: templates/admin/index_page_options.html:106
+#: templates/admin/general_settings.html:95
+#: templates/admin/index_page_options.html:107
 msgid "Save Settings"
 msgstr ""
 
-#: templates/admin/icon_management.html:3
-msgid "Icon Management"
-msgstr ""
-
-#: templates/admin/icon_management.html:5
-msgid ""
-"This section is for managing SVG icons that can be used throughout the "
-"application."
-msgstr ""
-
-#: templates/admin/icon_management.html:13
+#: templates/admin/icon_management.html:4
 msgid "Upload New Icon"
 msgstr ""
 
-#: templates/admin/icon_management.html:25
+#: templates/admin/icon_management.html:17
 msgid "Accepted format: SVG."
 msgstr ""
 
-#: templates/admin/icon_management.html:34
+#: templates/admin/icon_management.html:26
 msgid "Existing Icons"
 msgstr ""
 
-#: templates/admin/icon_management.html:52
+#: templates/admin/icon_management.html:45
 msgid "Are you sure you want to delete this icon?"
 msgstr ""
 
-#: templates/admin/icon_management.html:62
+#: templates/admin/icon_management.html:55
 msgid "No icons have been uploaded yet."
 msgstr ""
 
-#: templates/admin/index_page_options.html:14
+#: templates/admin/index_page_options.html:3
+msgid "index page options"
+msgstr ""
+
+#: templates/admin/index_page_options.html:15
 msgid "background type"
 msgstr ""
 
-#: templates/admin/index_page_options.html:18
+#: templates/admin/index_page_options.html:19
 msgid "choose index background"
 msgstr ""
 
-#: templates/admin/index_page_options.html:32
+#: templates/admin/index_page_options.html:33
 msgid ""
 "Select whether to use a map or a static image as the landing page "
 "background."
 msgstr ""
 
-#: templates/admin/index_page_options.html:44
+#: templates/admin/index_page_options.html:45
 msgid "map options"
 msgstr ""
 
-#: templates/admin/index_page_options.html:50
+#: templates/admin/index_page_options.html:51
 msgid "select map background"
 msgstr ""
 
-#: templates/admin/index_page_options.html:70
+#: templates/admin/index_page_options.html:71
 msgid "Greyscale"
 msgstr ""
 
-#: templates/admin/index_page_options.html:71
+#: templates/admin/index_page_options.html:72
 msgid "Display the map in greyscale mode."
 msgstr ""
 
-#: templates/admin/index_page_options.html:81
+#: templates/admin/index_page_options.html:82
 msgid "image options"
 msgstr ""
 
-#: templates/admin/index_page_options.html:86
+#: templates/admin/index_page_options.html:87
 msgid "define default background image"
 msgstr ""
 
-#: templates/admin/index_page_options.html:95
+#: templates/admin/index_page_options.html:96
 msgid "Select an image from the uploaded assets to be used as background."
 msgstr ""
 
-#: templates/admin/legal_notice.html:2 templates/admin/legal_notice.html:21
+#: templates/admin/legal_notice.html:20
 msgid "legal notice"
 msgstr ""
 
@@ -1706,48 +1582,41 @@ msgid "Logo"
 msgstr ""
 
 #: templates/admin/license_management.html:40
-#: templates/admin/manage_publications.html:102
+#: templates/admin/manage_publications.html:108
 msgid "Actions"
 msgstr ""
 
-#: templates/admin/license_management.html:56
-#: templates/admin/manage_publications.html:123
+#: templates/admin/license_management.html:57
+#: templates/admin/manage_publications.html:130
 msgid "Are you sure?"
 msgstr ""
 
-#: templates/admin/logo_management.html:5
-msgid ""
-"The logo section is only for logos and can be used for the footer, site "
-"logo, project logos, and institution logos, as well as for individual "
-"pages."
-msgstr ""
-
-#: templates/admin/logo_management.html:13
+#: templates/admin/logo_management.html:4
 msgid "Upload New Logo"
 msgstr ""
 
-#: templates/admin/logo_management.html:25
-#: templates/admin/team_management.html:25
+#: templates/admin/logo_management.html:16
+#: templates/admin/team_management.html:16
 msgid "Accepted formats: PNG, JPG, SVG, GIF."
 msgstr ""
 
-#: templates/admin/logo_management.html:34
+#: templates/admin/logo_management.html:25
 msgid "Existing Logos"
 msgstr ""
 
-#: templates/admin/logo_management.html:72
+#: templates/admin/logo_management.html:65
 msgid "Main Logo"
 msgstr ""
 
-#: templates/admin/logo_management.html:76
+#: templates/admin/logo_management.html:69
 msgid "Set as Main"
 msgstr ""
 
-#: templates/admin/logo_management.html:85
+#: templates/admin/logo_management.html:79
 msgid "Set as Favicon"
 msgstr ""
 
-#: templates/admin/logo_management.html:103
+#: templates/admin/logo_management.html:97
 msgid "Are you sure you want to delete this logo?"
 msgstr ""
 
@@ -1755,121 +1624,121 @@ msgstr ""
 msgid "Manage Publication Types"
 msgstr ""
 
-#: templates/admin/manage_publications.html:6
+#: templates/admin/manage_publications.html:7
 msgid "Publication Types (comma separated)"
 msgstr ""
 
-#: templates/admin/manage_publications.html:10
+#: templates/admin/manage_publications.html:11
 msgid "Update Types"
 msgstr ""
 
-#: templates/admin/manage_publications.html:17
+#: templates/admin/manage_publications.html:18
 msgid "Add New Publication"
 msgstr ""
 
-#: templates/admin/manage_publications.html:20
+#: templates/admin/manage_publications.html:21
 msgid "Import from DOI"
 msgstr ""
 
-#: templates/admin/manage_publications.html:24
-msgid "Import DOI"
-msgstr ""
-
-#: templates/admin/manage_publications.html:33
-#: templates/admin/manage_publications.html:100
-#: templates/admin/manage_publications.html:151
-msgid "Title"
-msgstr ""
-
-#: templates/admin/manage_publications.html:37
-#: templates/admin/manage_publications.html:101
-#: templates/admin/manage_publications.html:155
-msgid "Authors"
-msgstr ""
-
-#: templates/admin/manage_publications.html:39
-msgid "Separate authors with semicolons (;)"
-msgstr ""
-
-#: templates/admin/manage_publications.html:49
-#: templates/admin/manage_publications.html:166
-msgid "Select type..."
-msgstr ""
-
-#: templates/admin/manage_publications.html:57
-#: templates/admin/manage_publications.html:174
-msgid "DOI"
-msgstr ""
-
-#: templates/admin/manage_publications.html:61
-#: templates/admin/manage_publications.html:178
-msgid "URL"
-msgstr ""
-
-#: templates/admin/manage_publications.html:65
-#: templates/admin/manage_publications.html:182
-msgid "Linked Asset"
-msgstr ""
-
-#: templates/admin/manage_publications.html:67
-#: templates/admin/manage_publications.html:184
-msgid "No asset linked"
-msgstr ""
-
-#: templates/admin/manage_publications.html:74
-#: templates/admin/manage_publications.html:191
-msgid "Linked Projects"
-msgstr ""
-
-#: templates/admin/manage_publications.html:87
-msgid "Add Publication"
-msgstr ""
-
-#: templates/admin/manage_publications.html:94
-msgid "Existing Publications"
-msgstr ""
-
-#: templates/admin/manage_publications.html:143
-msgid "Edit Publication"
-msgstr ""
-
-#: templates/admin/manage_publications.html:206 templates/admin/maps.html:147
-#: templates/admin/partials/case_study_modal.html:12
-#: templates/admin/partials/entity_form.html:154
-#: templates/admin/partials/modal_add_entry.html:219
-#: templates/admin/partials/modal_delete_confirm.html:14
-#: templates/admin/partials/modal_image_selector.html:101
-#: templates/admin/predefined_filter.html:276
-msgid "Cancel"
-msgstr ""
-
-#: templates/admin/manage_publications.html:207
-#: templates/admin/menu_management.html:88
-#: templates/admin/partials/entity_form.html:161
-msgid "Save Changes"
-msgstr ""
-
-#: templates/admin/manage_publications.html:225
+#: templates/admin/manage_publications.html:26
 msgid "Fetching data..."
 msgstr ""
 
-#: templates/admin/manage_publications.html:247
+#: templates/admin/manage_publications.html:27
 msgid "Data imported successfully!"
 msgstr ""
 
-#: templates/admin/manage_publications.html:251
+#: templates/admin/manage_publications.html:28
 msgid "Error fetching data."
 msgstr ""
 
-#: templates/admin/maps.html:40 templates/admin/maps.html:129
+#: templates/admin/manage_publications.html:29
+msgid "Import DOI"
+msgstr ""
+
+#: templates/admin/manage_publications.html:39
+#: templates/admin/manage_publications.html:106
+#: templates/admin/manage_publications.html:159
+msgid "Title"
+msgstr ""
+
+#: templates/admin/manage_publications.html:43
+#: templates/admin/manage_publications.html:107
+#: templates/admin/manage_publications.html:163
+msgid "Authors"
+msgstr ""
+
+#: templates/admin/manage_publications.html:45
+msgid "Separate authors with semicolons (;)"
+msgstr ""
+
+#: templates/admin/manage_publications.html:55
+#: templates/admin/manage_publications.html:174
+msgid "Select type..."
+msgstr ""
+
+#: templates/admin/manage_publications.html:63
+#: templates/admin/manage_publications.html:182
+msgid "DOI"
+msgstr ""
+
+#: templates/admin/manage_publications.html:67
+#: templates/admin/manage_publications.html:186
+msgid "URL"
+msgstr ""
+
+#: templates/admin/manage_publications.html:71
+#: templates/admin/manage_publications.html:190
+msgid "Linked Asset"
+msgstr ""
+
+#: templates/admin/manage_publications.html:73
+#: templates/admin/manage_publications.html:192
+msgid "No asset linked"
+msgstr ""
+
+#: templates/admin/manage_publications.html:80
+#: templates/admin/manage_publications.html:199
+msgid "Linked Projects"
+msgstr ""
+
+#: templates/admin/manage_publications.html:93
+msgid "Add Publication"
+msgstr ""
+
+#: templates/admin/manage_publications.html:100
+msgid "Existing Publications"
+msgstr ""
+
+#: templates/admin/manage_publications.html:151
+msgid "Edit Publication"
+msgstr ""
+
+#: templates/admin/manage_publications.html:214 templates/admin/maps.html:146
+#: templates/admin/partials/case_study_modal.html:12
+#: templates/admin/partials/entity_form.html:156
+#: templates/admin/partials/modal_add_entry.html:230
+#: templates/admin/partials/modal_delete_confirm.html:14
+#: templates/admin/partials/modal_image_selector.html:101
+#: templates/admin/predefined_filter.html:279
+msgid "Cancel"
+msgstr ""
+
+#: templates/admin/manage_publications.html:215
+#: templates/admin/menu_management.html:88
+#: templates/admin/partials/entity_form.html:163
+msgid "Save Changes"
+msgstr ""
+
+#: templates/admin/maps.html:40 templates/admin/maps.html:128
 msgid "Please provide a name"
 msgstr ""
 
-#: templates/admin/maps.html:54 templates/admin/maps.html:134
+#: templates/admin/maps.html:54 templates/admin/maps.html:133
 msgid "Please provide a display name"
 msgstr ""
 
-#: templates/admin/maps.html:67 templates/admin/maps.html:139
+#: templates/admin/maps.html:67 templates/admin/maps.html:138
 msgid "Please provide a tile layer string"
 msgstr ""
 
@@ -1877,33 +1746,29 @@ msgstr ""
 msgid "edit"
 msgstr ""
 
-#: templates/admin/maps.html:85
+#: templates/admin/maps.html:84
 msgid "delete"
 msgstr ""
 
-#: templates/admin/maps.html:90
+#: templates/admin/maps.html:89
 msgid "cancel"
 msgstr ""
 
-#: templates/admin/maps.html:106 templates/admin/maps.html:116
-#: templates/admin/maps.html:150
+#: templates/admin/maps.html:105 templates/admin/maps.html:115
+#: templates/admin/maps.html:149
 #: templates/admin/partials/modal_add_entry.html:8
-#: templates/admin/partials/modal_add_entry.html:223
-#: templates/admin/projects_content.html:78
-#: templates/admin/stakeholders_content.html:67
+#: templates/admin/partials/modal_add_entry.html:234
+#: templates/admin/projects_content.html:72
+#: templates/admin/stakeholders_content.html:61
 msgid "add entry"
 msgstr ""
 
-#: templates/admin/maps.html:128 templates/admin/maps.html:133
+#: templates/admin/maps.html:127 templates/admin/maps.html:132
 msgid "e.g. OpenStreetMap"
 msgstr ""
 
-#: templates/admin/maps.html:138
+#: templates/admin/maps.html:137
 msgid "L.tileLayer(...)"
-msgstr ""
-
-#: templates/admin/menu_management.html:3
-msgid "menu management"
 msgstr ""
 
 #: templates/admin/menu_management.html:9
@@ -1932,263 +1797,272 @@ msgstr ""
 msgid "Drag filters to change their display order."
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:181
+#: templates/admin/partials/entity_form.html:183
 #: templates/admin/predefined_filter.html:11
 msgid "Drag to reorder"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:139
+#: templates/admin/partials/entity_form.html:142
 #: templates/admin/predefined_filter.html:29
 msgid "Edit"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:37
+#: templates/admin/predefined_filter.html:38
 msgid "Delete this predefined filter?"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:81
+#: templates/admin/predefined_filter.html:82
 msgid "All tabs"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:91
+#: templates/admin/predefined_filter.html:92
 msgid "Add predefined filter"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:99
+#: templates/admin/predefined_filter.html:101
 msgid "Predefined Filter"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:109
-#: templates/admin/predefined_filter.html:135
+#: templates/admin/predefined_filter.html:111
+#: templates/admin/predefined_filter.html:137
 msgid "Language selector"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:167
+#: templates/admin/predefined_filter.html:169
 msgid "Icon Value"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:178
+#: templates/admin/predefined_filter.html:181
 msgid "Preview"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:188
+#: templates/admin/predefined_filter.html:191
 msgid "Begin from"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:193
+#: templates/admin/predefined_filter.html:196
 msgid "Begin to"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:202
+#: templates/admin/predefined_filter.html:205
 msgid "Include entities without begin date"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:208
+#: templates/admin/predefined_filter.html:211
 msgid "End from"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:213
+#: templates/admin/predefined_filter.html:216
 msgid "End to"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:222
+#: templates/admin/predefined_filter.html:225
 msgid "Include entities without end date"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:227
+#: templates/admin/predefined_filter.html:230
 msgid "Case studies"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:230
+#: templates/admin/predefined_filter.html:233
 msgid "Select case studies"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:249
-#: templates/admin/type_divisions.html:75
-#: templates/admin/type_divisions.html:247
+#: templates/admin/predefined_filter.html:252
+#: templates/admin/type_divisions.html:10
+#: templates/admin/type_divisions.html:84
 msgid "Type IDs (comma-separated)"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:252
+#: templates/admin/predefined_filter.html:255
 msgid "Include subtypes"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:254
+#: templates/admin/predefined_filter.html:257
 msgid "Tabs"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:257
+#: templates/admin/predefined_filter.html:260
 msgid "Select tabs"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:261
+#: templates/admin/predefined_filter.html:264
 msgid "Leave empty to show all tabs."
 msgstr ""
 
-#: templates/admin/predefined_filter.html:262
+#: templates/admin/predefined_filter.html:265
 msgid "Classes"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:265
+#: templates/admin/predefined_filter.html:268
 msgid "Select classes"
 msgstr ""
 
-#: templates/admin/predefined_filter.html:277
+#: templates/admin/predefined_filter.html:280
 msgid "Save"
 msgstr ""
 
-#: templates/admin/projects_content.html:3
-msgid "projects section content"
-msgstr ""
-
-#: templates/admin/stakeholders_content.html:3
-msgid "stakeholders section content"
-msgstr ""
-
-#: templates/admin/team_management.html:3
-msgid "Team Management"
-msgstr ""
-
-#: templates/admin/team_management.html:5
-msgid ""
-"The team section only includes person photos, which can be used in the "
-"person management and for individual pages."
-msgstr ""
-
-#: templates/admin/team_management.html:13
+#: templates/admin/team_management.html:4
 msgid "Upload New Team Image"
 msgstr ""
 
-#: templates/admin/team_management.html:34
+#: templates/admin/team_management.html:25
 msgid "Existing Team Images"
 msgstr ""
 
-#: templates/admin/team_management.html:88
+#: templates/admin/team_management.html:80
 msgid "Are you sure you want to delete this image?"
 msgstr ""
 
-#: templates/admin/team_management.html:98
+#: templates/admin/team_management.html:90
 msgid "No team images have been uploaded yet."
 msgstr ""
 
-#: templates/admin/type_divisions.html:11
-#: templates/admin/type_divisions.html:192
+#: templates/admin/type_divisions.html:5 templates/admin/type_divisions.html:19
 msgid "Division Label"
 msgstr ""
 
-#: templates/admin/type_divisions.html:90
+#: templates/admin/type_divisions.html:99
 msgid "Add Division"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:5
-msgid "Visibility Configuration"
-msgstr ""
-
-#: templates/admin/visibility_settings.html:7
-#: templates/admin/vocabulary_settings.html:6
+#: templates/admin/visibility_settings.html:6
+#: templates/admin/vocabulary_settings.html:5
 msgid "Save All Settings"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:14
+#: templates/admin/visibility_settings.html:13
 msgid "Entity Types"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:17
+#: templates/admin/visibility_settings.html:16
 msgid "Shown Type IDs"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:19
+#: templates/admin/visibility_settings.html:18
 msgid "Comma-separated list of type IDs to show."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:26
+#: templates/admin/visibility_settings.html:25
 msgid "Hidden Type IDs"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:28
+#: templates/admin/visibility_settings.html:27
 msgid "Comma-separated list of type IDs to hide."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:38
+#: templates/admin/visibility_settings.html:37
 msgid "Individual Entity IDs"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:41
+#: templates/admin/visibility_settings.html:40
 msgid "Shown Entity IDs"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:43
+#: templates/admin/visibility_settings.html:42
 msgid "Comma-separated list of entity IDs to show."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:50
+#: templates/admin/visibility_settings.html:49
 msgid "Hidden Entity IDs"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:52
+#: templates/admin/visibility_settings.html:51
 msgid "Comma-separated list of entity IDs to hide."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:61
+#: templates/admin/visibility_settings.html:60
 msgid "Entity Classes"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:66
+#: templates/admin/visibility_settings.html:65
 msgid "Shown Classes"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:69
+#: templates/admin/visibility_settings.html:68
 msgid "Checked classes will be explicitly shown in the browse interface."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:96
+#: templates/admin/visibility_settings.html:95
 msgid "Hidden Classes"
 msgstr ""
 
-#: templates/admin/visibility_settings.html:99
+#: templates/admin/visibility_settings.html:98
 msgid "Checked classes will be hidden from the browse interface."
 msgstr ""
 
-#: templates/admin/visibility_settings.html:129
+#: templates/admin/visibility_settings.html:128
 msgid "Save Visibility Settings"
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:11
+#: templates/admin/vocabulary_settings.html:10
 msgid "Viewer title"
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:15
+#: templates/admin/vocabulary_settings.html:14
 msgid ""
 "Leave empty to use the default title in the widget language. This does "
 "not change the menu label."
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:19
+#: templates/admin/vocabulary_settings.html:18
 msgid ""
 "Leave both lists empty to show the entire vocabulary. Use only one filter"
 " list."
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:20
+#: templates/admin/vocabulary_settings.html:19
 msgid "These filters affect only the viewer, not access to the vocabulary API."
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:26
+#: templates/admin/vocabulary_settings.html:25
 msgid "Included Type IDs"
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:29
+#: templates/admin/vocabulary_settings.html:28
 msgid ""
 "Comma-separated positive IDs. Include their subtrees and necessary "
 "ancestors."
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:41
+#: templates/admin/vocabulary_settings.html:40
 msgid "Excluded Type IDs"
 msgstr ""
 
-#: templates/admin/vocabulary_settings.html:44
+#: templates/admin/vocabulary_settings.html:43
 msgid "Comma-separated positive IDs. Hide these types and all their descendants."
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:1
+msgid "Media library sections"
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:3 views/admin/common.py:257
+msgid "Logos & Favicon"
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:4 views/admin/common.py:266
+msgid "Icons"
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:5 views/admin/common.py:275
+msgid "Team Images"
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:6 views/admin/common.py:285
+msgid "Assets"
+msgstr ""
+
+#: templates/admin/pages/media_nav.html:7 views/admin/common.py:294
+msgid "Licenses"
+msgstr ""
+
+#: templates/admin/pages/start_page.html:9
+msgid "Landing Background"
+msgstr ""
+
+#: templates/admin/pages/start_page.html:17
+msgid "Base Maps"
 msgstr ""
 
 #: templates/admin/partials/case_study_modal.html:5
@@ -2199,39 +2073,39 @@ msgstr ""
 msgid "Apply Selection"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:77
-#: templates/admin/partials/modal_add_entry.html:183
+#: templates/admin/partials/entity_form.html:80
+#: templates/admin/partials/modal_add_entry.html:194
 msgid "Select a value"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:119
-#: templates/admin/partials/modal_add_entry.html:91
-#: templates/admin/partials/modal_add_entry.html:149
-#: templates/admin/partials/modal_add_entry.html:204
+#: templates/admin/partials/entity_form.html:122
+#: templates/admin/partials/modal_add_entry.html:92
+#: templates/admin/partials/modal_add_entry.html:160
+#: templates/admin/partials/modal_add_entry.html:215
 msgid "Please provide a"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:168
+#: templates/admin/partials/entity_form.html:170
 msgid "CONNECTED ENTITIES"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:206
+#: templates/admin/partials/entity_form.html:207
 msgid "ADD NEW CONNECTION"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:210
+#: templates/admin/partials/entity_form.html:211
 msgid "select connection"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:222
+#: templates/admin/partials/entity_form.html:223
 msgid "select node"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:233
+#: templates/admin/partials/entity_form.html:234
 msgid "select role"
 msgstr ""
 
-#: templates/admin/partials/entity_form.html:234
+#: templates/admin/partials/entity_form.html:235
 msgid "not specified"
 msgstr ""
 
@@ -2244,15 +2118,15 @@ msgstr ""
 msgid "Select Image"
 msgstr ""
 
-#: templates/admin/partials/modal_add_entry.html:44
+#: templates/admin/partials/modal_add_entry.html:45
 msgid "General Information"
 msgstr ""
 
-#: templates/admin/partials/modal_add_entry.html:107
+#: templates/admin/partials/modal_add_entry.html:108
 msgid "Content & Description"
 msgstr ""
 
-#: templates/admin/partials/modal_add_entry.html:165
+#: templates/admin/partials/modal_add_entry.html:176
 msgid "Media & Settings"
 msgstr ""
 
@@ -2268,11 +2142,11 @@ msgstr ""
 msgid "Catalogue"
 msgstr ""
 
-#: templates/tabs/feature.html:103 templates/tabs/overview.html:13
+#: templates/tabs/feature.html:103 templates/tabs/overview.html:11
 msgid "Creator"
 msgstr ""
 
-#: templates/tabs/feature.html:106 templates/tabs/overview.html:14
+#: templates/tabs/feature.html:106 templates/tabs/overview.html:12
 msgid "License holder"
 msgstr ""
 
@@ -2285,36 +2159,40 @@ msgid "Open in IIIF viewer"
 msgstr ""
 
 #: templates/tabs/feature.html:139 templates/tabs/feature.html:140
-#: templates/tabs/overview.html:15
+#: templates/tabs/overview.html:13
 msgid "Open full view"
 msgstr ""
 
-#: templates/tabs/overview.html:8
+#: templates/tabs/overview.html:6
 msgid "subentities"
 msgstr ""
 
-#: templates/tabs/overview.html:9
+#: templates/tabs/overview.html:7
 msgid "subunits"
 msgstr ""
 
-#: templates/tabs/overview.html:10
+#: templates/tabs/overview.html:8
 msgid "description"
 msgstr ""
 
-#: templates/tabs/overview.html:11
+#: templates/tabs/overview.html:9
 msgid "Media file"
 msgstr ""
 
-#: templates/tabs/overview.html:16
+#: templates/tabs/overview.html:14
 #, python-format
 msgid "View all %(count)s files"
 msgstr ""
 
-#: templates/tabs/overview.html:18
+#: templates/tabs/overview.html:15
+msgid "external identifiers"
+msgstr ""
+
+#: templates/tabs/overview.html:16
 msgid "exact match"
 msgstr ""
 
-#: templates/tabs/overview.html:19
+#: templates/tabs/overview.html:17
 msgid "close match"
 msgstr ""
 
@@ -2354,43 +2232,51 @@ msgstr ""
 msgid "outcome"
 msgstr ""
 
-#: utils/view_util.py:21
+#: utils/view_util.py:21 views/admin/__init__.py:88
 msgid "publications"
 msgstr ""
 
-#: utils/view_util.py:53
+#: utils/view_util.py:55
 msgid "browse/select/find all entities"
 msgstr ""
 
-#: utils/view_util.py:56
+#: utils/view_util.py:58
 msgid "detailed search"
 msgstr ""
 
-#: utils/view_util.py:68
+#: utils/view_util.py:61 views/admin/common.py:217
+msgid "Vocabulary"
+msgstr ""
+
+#: utils/view_util.py:67 views/admin/common.py:157
+msgid "Outcome"
+msgstr ""
+
+#: utils/view_util.py:70
 msgid "about the project"
 msgstr ""
 
-#: utils/view_util.py:86
+#: utils/view_util.py:85
 msgid "Unknown"
 msgstr ""
 
-#: utils/view_util.py:144 utils/view_util.py:187
+#: utils/view_util.py:126 utils/view_util.py:169
 msgid "Unknown Project"
 msgstr ""
 
-#: utils/view_util.py:147 utils/view_util.py:279
+#: utils/view_util.py:129 utils/view_util.py:261
 msgid "Accessed"
 msgstr ""
 
-#: utils/view_util.py:153 utils/view_util.py:194 utils/view_util.py:285
+#: utils/view_util.py:135 utils/view_util.py:176 utils/view_util.py:267
 msgid "after"
 msgstr ""
 
-#: utils/view_util.py:158 utils/view_util.py:198 utils/view_util.py:217
+#: utils/view_util.py:140 utils/view_util.py:180 utils/view_util.py:199
 msgid "Unknown Author"
 msgstr ""
 
-#: utils/view_util.py:278
+#: utils/view_util.py:260
 msgid "Retrieved from"
 msgstr ""
 
@@ -2398,493 +2284,925 @@ msgstr ""
 msgid "Partner"
 msgstr ""
 
-#: views/admin.py:72
-msgid "main-project"
+#: views/login.py:64
+msgid "Too many failed login attempts. Please try again later."
 msgstr ""
 
-#: views/admin.py:74
+#: views/login.py:88
+msgid "Invalid username or password."
+msgstr ""
+
+#: views/views.py:191
+msgid "Failed to clear cache."
+msgstr ""
+
+#: views/admin/__init__.py:39
+msgid "Main project configured"
+msgstr ""
+
+#: views/admin/__init__.py:42
+msgid "Ready"
+msgstr ""
+
+#: views/admin/__init__.py:43
+msgid "No main project entry yet"
+msgstr ""
+
+#: views/admin/__init__.py:46
+msgid "Navbar logo selected"
+msgstr ""
+
+#: views/admin/__init__.py:49
+msgid "Not configured"
+msgstr ""
+
+#: views/admin/__init__.py:52
+msgid "Active portal languages"
+msgstr ""
+
+#: views/admin/__init__.py:54
+#, python-format
+msgid "%(count)d active"
+msgstr ""
+
+#: views/admin/__init__.py:57
+msgid "Footer partner logos"
+msgstr ""
+
+#: views/admin/__init__.py:60
+#, python-format
+msgid "%(count)d selected"
+msgstr ""
+
+#: views/admin/__init__.py:61
+msgid "None selected"
+msgstr ""
+
+#: views/admin/__init__.py:64
+msgid "Entity cache status"
+msgstr ""
+
+#: views/admin/__init__.py:69
+msgid "Database schema status"
+msgstr ""
+
+#: views/admin/__init__.py:72
+msgid "Up to date"
+msgstr ""
+
+#: views/admin/__init__.py:73
+#, python-format
+msgid "%(count)d upgrade(s) pending"
+msgstr ""
+
+#: views/admin/__init__.py:85
+msgid "maps"
+msgstr ""
+
+#: views/admin/__init__.py:87 views/admin/story.py:31
 msgid "projects"
 msgstr ""
 
-#: views/admin.py:78
-msgid "persons"
+#: views/admin/__init__.py:89
+msgid "filters"
 msgstr ""
 
-#: views/admin.py:80
-msgid "institutions"
+#: views/admin/__init__.py:91
+msgid "files"
 msgstr ""
 
-#: views/admin.py:82
-msgid "attributes"
+#: views/admin/__init__.py:92
+msgid "licenses"
 msgstr ""
 
-#: views/admin.py:284
+#: views/admin/common.py:48
+msgid "Appearance & Navigation"
+msgstr ""
+
+#: views/admin/common.py:50
+msgid ""
+"Define languages, access control, landing page, base maps, menu "
+"structure, and legal footer."
+msgstr ""
+
+#: views/admin/common.py:58
+msgid "General Settings"
+msgstr ""
+
+#: views/admin/common.py:61
+msgid ""
+"Configure site languages, theme defaults, and whether visitors must log "
+"in before browsing."
+msgstr ""
+
+#: views/admin/common.py:64 views/admin/common.py:426
+msgid "Open portal"
+msgstr ""
+
+#: views/admin/common.py:68
+msgid "Start Page & Maps"
+msgstr ""
+
+#: views/admin/common.py:71
+msgid ""
+"Choose how the landing page introduces the portal and manage the "
+"available base map layers."
+msgstr ""
+
+#: views/admin/common.py:74
+msgid "View start page"
+msgstr ""
+
+#: views/admin/common.py:78
+msgid "Navigation & Menu"
+msgstr ""
+
+#: views/admin/common.py:81
+msgid ""
+"Show or hide top-level portal sections and select whether they use "
+"default or individual layouts."
+msgstr ""
+
+#: views/admin/common.py:84
+msgid "View navigation"
+msgstr ""
+
+#: views/admin/common.py:88
+msgid "Footer"
+msgstr ""
+
+#: views/admin/common.py:91
+msgid ""
+"Select and order the partner and institution logos shown in the public "
+"footer."
+msgstr ""
+
+#: views/admin/common.py:94
+msgid "View footer"
+msgstr ""
+
+#: views/admin/common.py:101
+msgid ""
+"Maintain the multilingual legal notice and imprint text for all active "
+"languages."
+msgstr ""
+
+#: views/admin/common.py:107
+msgid "Project Story & Team"
+msgstr ""
+
+#: views/admin/common.py:109
+msgid ""
+"Curate the main project, sub-projects, team members, partner "
+"institutions, and scholarly publications."
+msgstr ""
+
+#: views/admin/common.py:117
+msgid "Projects"
+msgstr ""
+
+#: views/admin/common.py:120
+msgid ""
+"Describe the main research project and its sub-projects and connect them "
+"to case studies."
+msgstr ""
+
+#: views/admin/common.py:123 views/admin/common.py:133
+#: views/admin/common.py:153 views/admin/common.py:281
+msgid "View About page"
+msgstr ""
+
+#: views/admin/common.py:127
+msgid "Team & Partners"
+msgstr ""
+
+#: views/admin/common.py:130
+msgid ""
+"Manage people, partner institutions, and roles that appear in your "
+"project narrative."
+msgstr ""
+
+#: views/admin/common.py:140
+msgid ""
+"Add scholarly publications, import metadata via DOI, and link them to "
+"projects and PDFs."
+msgstr ""
+
+#: views/admin/common.py:143
+msgid "View Publications"
+msgstr ""
+
+#: views/admin/common.py:147
+msgid "About Page"
+msgstr ""
+
+#: views/admin/common.py:150
+msgid ""
+"Overview of how the About page composes project, team, and partner "
+"entries."
+msgstr ""
+
+#: views/admin/common.py:160
+msgid "Status and navigation shortcuts for the Outcome portal section."
+msgstr ""
+
+#: views/admin/common.py:163
+msgid "View Outcome page"
+msgstr ""
+
+#: views/admin/common.py:167
+msgid "Data & Discovery"
+msgstr ""
+
+#: views/admin/common.py:169
+msgid ""
+"Control which OpenAtlas classes, colors, filters, vocabularies, and "
+"external identifiers visitors explore."
+msgstr ""
+
+#: views/admin/common.py:177
+msgid "Visibility"
+msgstr ""
+
+#: views/admin/common.py:180
+msgid ""
+"Choose which OpenAtlas classes, types, and entity IDs are shown or hidden"
+" publicly."
+msgstr ""
+
+#: views/admin/common.py:183 views/admin/common.py:193
+#: views/admin/common.py:203 views/admin/common.py:213
+#: views/admin/common.py:233
+msgid "Browse entities"
+msgstr ""
+
+#: views/admin/common.py:187
+msgid "Class Colors"
+msgstr ""
+
+#: views/admin/common.py:190
+msgid "Assign colors to entity groups and maintain the shared portal palette."
+msgstr ""
+
+#: views/admin/common.py:197
+msgid "Type Divisions"
+msgstr ""
+
+#: views/admin/common.py:200
+msgid ""
+"Group OpenAtlas type hierarchies into labelled thematic divisions with "
+"custom icons."
+msgstr ""
+
+#: views/admin/common.py:207 views/admin/data.py:197
+msgid "Predefined Filters"
+msgstr ""
+
+#: views/admin/common.py:210
+msgid ""
+"Build curated filter cards for the landing page and entity exploration "
+"views."
+msgstr ""
+
+#: views/admin/common.py:220
+msgid ""
+"Customize the vocabulary page heading and include or exclude hierarchy "
+"roots."
+msgstr ""
+
+#: views/admin/common.py:223
+msgid "View Vocabulary"
+msgstr ""
+
+#: views/admin/common.py:227
+msgid "External Identifiers"
+msgstr ""
+
+#: views/admin/common.py:230
+msgid "Configure icons and descriptions for synced OpenAtlas reference systems."
+msgstr ""
+
+#: views/admin/common.py:240
+msgid "Overview of search discovery settings and quick links to related filters."
+msgstr ""
+
+#: views/admin/common.py:243
+msgid "Open Search"
+msgstr ""
+
+#: views/admin/common.py:247
+msgid "Media Library & Rights"
+msgstr ""
+
+#: views/admin/common.py:249
+msgid ""
+"Upload and organize logos, icons, team portraits, publication assets, and"
+" license attributions."
+msgstr ""
+
+#: views/admin/common.py:260
+msgid ""
+"Upload partner and portal logos, choose the navbar logo, and generate the"
+" browser favicon."
+msgstr ""
+
+#: views/admin/common.py:269
+msgid ""
+"Upload SVG or raster icons used by type divisions, filters, and external "
+"identifiers."
+msgstr ""
+
+#: views/admin/common.py:278
+msgid "Upload and license portrait images linked to team member profiles."
+msgstr ""
+
+#: views/admin/common.py:288
+msgid ""
+"Manage downloadable PDFs, datasets, and background images for pages and "
+"publications."
+msgstr ""
+
+#: views/admin/common.py:297
+msgid ""
+"Register SPDX licenses and rights statements that can be assigned to "
+"media and entries."
+msgstr ""
+
+#: views/admin/common.py:303
+msgid "System & Operations"
+msgstr ""
+
+#: views/admin/common.py:305
+msgid ""
+"Monitor OpenAtlas cache warming and perform administrative database "
+"backups or restores."
+msgstr ""
+
+#: views/admin/common.py:313
+msgid "Cache & Warmup"
+msgstr ""
+
+#: views/admin/common.py:316
+msgid ""
+"Inspect cached OpenAtlas entities and vocabularies or start background "
+"refresh jobs."
+msgstr ""
+
+#: views/admin/common.py:322
+msgid "Database"
+msgstr ""
+
+#: views/admin/common.py:325
+msgid ""
+"Download schema backups or restore a PostgreSQL custom dump (admin role "
+"required)."
+msgstr ""
+
+#: views/admin/common.py:419
+msgid "Portal Overview"
+msgstr ""
+
+#: views/admin/common.py:423
+msgid ""
+"Check portal readiness and jump into the editorial or technical sections "
+"below."
+msgstr ""
+
+#: views/admin/data.py:191
+msgid "Search discovery configuration"
+msgstr ""
+
+#: views/admin/data.py:193
+msgid ""
+"Public search uses your configured visibility filters and predefined "
+"filter cards. Adjust those sections directly below."
+msgstr ""
+
+#: views/admin/data.py:201
+msgid "Visibility Settings"
+msgstr ""
+
+#: views/admin/data.py:205
+msgid "Manage Menu Layout"
+msgstr ""
+
+#: views/admin/data.py:219
 msgid "Type IDs must be comma-separated integers."
 msgstr ""
 
-#: views/admin.py:300
+#: views/admin/data.py:228
+msgid "Case study IDs must be integers."
+msgstr ""
+
+#: views/admin/data.py:242
 msgid "Dates must use the YYYY-MM-DD format."
 msgstr ""
 
-#: views/admin.py:310
+#: views/admin/data.py:252
 msgid "A label is required in at least one language."
 msgstr ""
 
-#: views/admin.py:333
-msgid "Predefined filter added successfully."
+#: views/admin/data.py:300
+msgid "Invalid ID format. Please use comma-separated integers."
 msgstr ""
 
-#: views/admin.py:345
-msgid "Predefined filter updated successfully."
+#: views/admin/data.py:306
+msgid "Class visibility updated successfully."
 msgstr ""
 
-#: views/admin.py:356
-msgid "Predefined filter deleted successfully."
+#: views/admin/data.py:310
+msgid "Error updating class visibility settings."
 msgstr ""
 
-#: views/admin.py:394
+#: views/admin/data.py:324 views/admin/data.py:355
+msgid "Invalid HEX code."
+msgstr ""
+
+#: views/admin/data.py:330
+msgid "Entity colors updated successfully."
+msgstr ""
+
+#: views/admin/data.py:333
+msgid "Error updating entity colors"
+msgstr ""
+
+#: views/admin/data.py:348
+msgid "Color added successfully."
+msgstr ""
+
+#: views/admin/data.py:351
+msgid "Error adding color"
+msgstr ""
+
+#: views/admin/data.py:353
+msgid "Color already exists."
+msgstr ""
+
+#: views/admin/data.py:369
+msgid "Color deleted successfully."
+msgstr ""
+
+#: views/admin/data.py:372
+msgid "Error deleting color"
+msgstr ""
+
+#: views/admin/data.py:395
 #, python-format
 msgid ""
 "Invalid ID format for label \"%(label)s\". Please use comma-separated "
 "integers."
 msgstr ""
 
-#: views/admin.py:407
+#: views/admin/data.py:409
 msgid "Type divisions updated successfully."
 msgstr ""
 
-#: views/admin.py:410
+#: views/admin/data.py:412
 msgid "Error updating type divisions"
 msgstr ""
 
-#: views/admin.py:445
-msgid "External identifiers updated successfully."
+#: views/admin/data.py:423
+msgid "Predefined filter added successfully."
 msgstr ""
 
-#: views/admin.py:448
-msgid "Error updating external identifiers"
+#: views/admin/data.py:437
+msgid "Predefined filter updated successfully."
 msgstr ""
 
-#: views/admin.py:465
-msgid "Entity colors updated successfully."
+#: views/admin/data.py:450
+msgid "Predefined filter deleted successfully."
 msgstr ""
 
-#: views/admin.py:468
-msgid "Error updating entity colors"
-msgstr ""
-
-#: views/admin.py:483
-msgid "Color added successfully."
-msgstr ""
-
-#: views/admin.py:486
-msgid "Error adding color"
-msgstr ""
-
-#: views/admin.py:488
-msgid "Color already exists."
-msgstr ""
-
-#: views/admin.py:490
-msgid "Invalid HEX code."
-msgstr ""
-
-#: views/admin.py:503
-msgid "Color deleted successfully."
-msgstr ""
-
-#: views/admin.py:506
-msgid "Error deleting color"
-msgstr ""
-
-#: views/admin.py:525
-msgid "Menu settings updated successfully."
-msgstr ""
-
-#: views/admin.py:528
-msgid "Error updating menu settings"
-msgstr ""
-
-#: views/admin.py:544
+#: views/admin/data.py:482
 msgid "Use positive, comma-separated IDs in only one filter list."
 msgstr ""
 
-#: views/admin.py:553
+#: views/admin/data.py:491
 msgid "Vocabulary settings updated successfully."
 msgstr ""
 
-#: views/admin.py:556 views/admin.py:577 views/admin.py:694 views/admin.py:1215
+#: views/admin/data.py:494 views/admin/media.py:331 views/admin/site.py:166
+#: views/admin/site.py:332
 msgid "Error updating settings"
 msgstr ""
 
-#: views/admin.py:574
-msgid "Legal notice updated successfully."
+#: views/admin/data.py:528
+msgid "External identifiers updated successfully."
 msgstr ""
 
-#: views/admin.py:587 views/admin.py:875 views/admin.py:1479
-msgid "No file part"
+#: views/admin/data.py:532
+msgid "Error updating external identifiers"
 msgstr ""
 
-#: views/admin.py:592 views/admin.py:880 views/admin.py:1484
-msgid "No selected file"
+#: views/admin/media.py:110
+msgid "Invalid file extension."
 msgstr ""
 
-#: views/admin.py:601
-#, python-format
-msgid "Logo \"%(name)s\" uploaded successfully."
+#: views/admin/media.py:112 views/admin/media.py:192
+msgid "Unsafe SVG content detected."
 msgstr ""
 
-#: views/admin.py:615 views/admin.py:1507
-msgid "Invalid request for renaming."
+#: views/admin/media.py:119
+msgid "A file with this name already exists."
 msgstr ""
 
-#: views/admin.py:626
-msgid "Cannot rename default logos."
-msgstr ""
-
-#: views/admin.py:632 views/admin.py:1524 views/admin.py:1694
-msgid "Original file not found."
-msgstr ""
-
-#: views/admin.py:636 views/admin.py:1528 views/admin.py:1698
-msgid "A file with the new name already exists."
-msgstr ""
-
-#: views/admin.py:642
-#, python-format
-msgid "Logo renamed from \"%(old)s\" to \"%(new)s\"."
-msgstr ""
-
-#: views/admin.py:645 views/admin.py:1537 views/admin.py:1710
-#, python-format
-msgid "Error renaming file: %(error)s"
-msgstr ""
-
-#: views/admin.py:656 views/admin.py:1548
-msgid "No filename specified for deletion."
-msgstr ""
-
-#: views/admin.py:666
-#, python-format
-msgid "Logo \"%(name)s\" deleted successfully."
-msgstr ""
-
-#: views/admin.py:669 views/admin.py:1561 views/admin.py:1756
-#, python-format
-msgid "Error deleting file: %(error)s"
-msgstr ""
-
-#: views/admin.py:673
-#, python-format
-msgid "Default logo \"%(name)s\" deactivated."
-msgstr ""
-
-#: views/admin.py:685 views/admin.py:705
-msgid "No filename specified."
-msgstr ""
-
-#: views/admin.py:691
-msgid "Main logo updated successfully."
-msgstr ""
-
-#: views/admin.py:723
-msgid "Favicon updated successfully."
-msgstr ""
-
-#: views/admin.py:726
-#, python-format
-msgid "Error creating favicon: %(error)s"
-msgstr ""
-
-#: views/admin.py:757
-msgid "Footer logos updated successfully."
-msgstr ""
-
-#: views/admin.py:760
-msgid "Error updating footer logos"
-msgstr ""
-
-#: views/admin.py:776
-msgid "License added successfully."
-msgstr ""
-
-#: views/admin.py:789
-msgid "License deleted successfully."
-msgstr ""
-
-#: views/admin.py:816
-msgid "Logo license updated successfully."
-msgstr ""
-
-#: views/admin.py:861
-msgid "Database backup failed. Check logs for details."
-msgstr ""
-
-#: views/admin.py:864 views/admin.py:940
-msgid "An unexpected error occurred. Check logs for details."
-msgstr ""
-
-#: views/admin.py:931
-msgid "Database restored successfully."
-msgstr ""
-
-#: views/admin.py:935
-msgid "Database restore failed. Check logs for details."
-msgstr ""
-
-#: views/admin.py:943
-msgid "Invalid file type. Please upload a .sql file."
-msgstr ""
-
-#: views/admin.py:953
-msgid "Link deleted successfully"
-msgstr ""
-
-#: views/admin.py:974
-msgid "Link added successfully"
-msgstr ""
-
-#: views/admin.py:980
-msgid "Failed to add link: Invalid data provided"
-msgstr ""
-
-#: views/admin.py:1031
-msgid "Entry added successfully!"
-msgstr ""
-
-#: views/admin.py:1035
-#, python-format
-msgid "Error adding entry %(name)s: Only one main project allowed"
-msgstr ""
-
-#: views/admin.py:1040
-#, python-format
-msgid "Error adding entry %(name)s: %(error)s"
-msgstr ""
-
-#: views/admin.py:1051
-msgid "Main Project cannot be deleted"
-msgstr ""
-
-#: views/admin.py:1054
-msgid "Entry deleted successfully!"
-msgstr ""
-
-#: views/admin.py:1069
-msgid "Configuration ID is required"
-msgstr ""
-
-#: views/admin.py:1091
-#, python-format
-msgid "\"%(name)s\" updated successfully"
-msgstr ""
-
-#: views/admin.py:1095
-#, python-format
-msgid "Error updating \"%(name)s\": %(error)s"
-msgstr ""
-
-#: views/admin.py:1125
-msgid "Map ID is required"
-msgstr ""
-
-#: views/admin.py:1142
-msgid "Map updated successfully"
-msgstr ""
-
-#: views/admin.py:1145
-msgid "Invalid Map ID format"
-msgstr ""
-
-#: views/admin.py:1148
-#, python-format
-msgid "Error updating map: %(error)s"
-msgstr ""
-
-#: views/admin.py:1178
-#, python-format
-msgid "Map %(name)s with ID %(id)s added successfully!"
-msgstr ""
-
-#: views/admin.py:1184
-#, python-format
-msgid "Error adding map %(name)s: %(error)s"
-msgstr ""
-
-#: views/admin.py:1196
-msgid "Map deleted successfully!"
-msgstr ""
-
-#: views/admin.py:1198
-#, python-format
-msgid "Error deleting map: %(error)s"
-msgstr ""
-
-#: views/admin.py:1212
-msgid "Index background updated successfully"
-msgstr ""
-
-#: views/admin.py:1246
-msgid "Invalid ID format. Please use comma-separated integers."
-msgstr ""
-
-#: views/admin.py:1251
-msgid "Class visibility updated successfully."
-msgstr ""
-
-#: views/admin.py:1312
-msgid "Updated case study ID successfully"
-msgstr ""
-
-#: views/admin.py:1315
-msgid ""
-"Invalid Case Study ID. Must be a positive integer and its entity type "
-"must be \"type\"."
-msgstr ""
-
-#: views/admin.py:1337
-msgid "Reset is only allowed in debug or testing mode."
-msgstr ""
-
-#: views/admin.py:1341
-msgid "reset database"
-msgstr ""
-
-#: views/admin.py:1369
-msgid "cache cleared"
-msgstr ""
-
-#: views/admin.py:1413
-msgid "Entity cache warm-up started in background."
-msgstr ""
-
-#: views/admin.py:1416
-msgid "An entity cache warm-up is already running."
-msgstr ""
-
-#: views/admin.py:1419
-msgid "Could not start entity cache warm-up."
-msgstr ""
-
-#: views/admin.py:1438
-msgid "system cache refreshed"
-msgstr ""
-
-#: views/admin.py:1441
-msgid "Vocabulary cache preload started in background."
-msgstr ""
-
-#: views/admin.py:1444
-msgid "Vocabulary cache preload is already running."
-msgstr ""
-
-#: views/admin.py:1447
-msgid "Could not start vocabulary cache preload."
-msgstr ""
-
-#: views/admin.py:1493
-#, python-format
-msgid "Asset \"%(name)s\" uploaded successfully."
-msgstr ""
-
-#: views/admin.py:1518
-msgid "Cannot rename default assets."
-msgstr ""
-
-#: views/admin.py:1534
-#, python-format
-msgid "Asset renamed from \"%(old)s\" to \"%(new)s\"."
-msgstr ""
-
-#: views/admin.py:1558
-#, python-format
-msgid "Asset \"%(name)s\" deleted successfully."
-msgstr ""
-
-#: views/admin.py:1565
-#, python-format
-msgid "Default asset \"%(name)s\" deactivated."
-msgstr ""
-
-#: views/admin.py:1583
-msgid "Asset license updated successfully."
-msgstr ""
-
-#: views/admin.py:1634 views/admin.py:1676 views/admin.py:1740
+#: views/admin/media.py:132 views/admin/media.py:210 views/admin/media.py:256
 msgid "Invalid file type."
 msgstr ""
 
-#: views/admin.py:1643
+#: views/admin/media.py:156
+msgid "Error saving uploaded file."
+msgstr ""
+
+#: views/admin/media.py:162
 #, python-format
 msgid "%(type)s \"%(name)s\" uploaded successfully."
 msgstr ""
 
-#: views/admin.py:1688
+#: views/admin/media.py:182 views/admin/media.py:223
+msgid "Invalid filename or extension."
+msgstr ""
+
+#: views/admin/media.py:185
+msgid "Cannot change file extension when renaming."
+msgstr ""
+
+#: views/admin/media.py:187
 msgid "Cannot rename default files."
 msgstr ""
 
-#: views/admin.py:1705
+#: views/admin/media.py:189
+msgid "Original file not found."
+msgstr ""
+
+#: views/admin/media.py:194
+msgid "A file with the new name already exists."
+msgstr ""
+
+#: views/admin/media.py:237
 #, python-format
 msgid "%(type)s renamed from \"%(old)s\" to \"%(new)s\"."
 msgstr ""
 
-#: views/admin.py:1753
+#: views/admin/media.py:243
+msgid "Error renaming file."
+msgstr ""
+
+#: views/admin/media.py:277
 #, python-format
 msgid "%(type)s \"%(name)s\" deleted successfully."
 msgstr ""
 
-#: views/admin.py:1760
+#: views/admin/media.py:281
+msgid "Error deleting file."
+msgstr ""
+
+#: views/admin/media.py:287
 #, python-format
 msgid "Default %(type)s \"%(name)s\" deactivated."
 msgstr ""
 
-#: views/admin.py:1792
+#: views/admin/media.py:310
 #, python-format
 msgid "%(type)s license updated successfully."
 msgstr ""
 
-#: views/admin.py:1807
+#: views/admin/media.py:322 views/admin/media.py:342
+msgid "No filename specified."
+msgstr ""
+
+#: views/admin/media.py:328
+msgid "Main logo updated successfully."
+msgstr ""
+
+#: views/admin/media.py:347
+msgid "Invalid filename specified."
+msgstr ""
+
+#: views/admin/media.py:366
+msgid "Favicon updated successfully."
+msgstr ""
+
+#: views/admin/media.py:369
+msgid "Error creating favicon."
+msgstr ""
+
+#: views/admin/media.py:385
+msgid "License added successfully."
+msgstr ""
+
+#: views/admin/media.py:397
+msgid "License deleted successfully."
+msgstr ""
+
+#: views/admin/site.py:129
+msgid "General settings updated successfully"
+msgstr ""
+
+#: views/admin/site.py:133
+msgid "Error updating general settings."
+msgstr ""
+
+#: views/admin/site.py:144
+msgid "Invalid background type selection."
+msgstr ""
+
+#: views/admin/site.py:152
+msgid "Invalid background image selection."
+msgstr ""
+
+#: views/admin/site.py:163
+msgid "Index background updated successfully"
+msgstr ""
+
+#: views/admin/site.py:188
+#, python-format
+msgid "Map %(name)s with ID %(id)s added successfully!"
+msgstr ""
+
+#: views/admin/site.py:193
+msgid "Error adding map."
+msgstr ""
+
+#: views/admin/site.py:209
+msgid "Map ID is required"
+msgstr ""
+
+#: views/admin/site.py:215
+msgid "Map not found."
+msgstr ""
+
+#: views/admin/site.py:225
+msgid "Map updated successfully"
+msgstr ""
+
+#: views/admin/site.py:227
+msgid "Invalid Map ID format"
+msgstr ""
+
+#: views/admin/site.py:230
+msgid "Error updating map."
+msgstr ""
+
+#: views/admin/site.py:241
+msgid "Map deleted successfully!"
+msgstr ""
+
+#: views/admin/site.py:244
+msgid "Error deleting map."
+msgstr ""
+
+#: views/admin/site.py:269
+msgid "Menu settings updated successfully."
+msgstr ""
+
+#: views/admin/site.py:272
+msgid "Error updating menu settings"
+msgstr ""
+
+#: views/admin/site.py:285
+msgid "Invalid logo ID format."
+msgstr ""
+
+#: views/admin/site.py:308
+msgid "Footer logos updated successfully."
+msgstr ""
+
+#: views/admin/site.py:311
+msgid "Error updating footer logos"
+msgstr ""
+
+#: views/admin/site.py:329
+msgid "Legal notice updated successfully."
+msgstr ""
+
+#: views/admin/story.py:29
+msgid "main-project"
+msgstr ""
+
+#: views/admin/story.py:37
+msgid "persons"
+msgstr ""
+
+#: views/admin/story.py:39
+msgid "institutions"
+msgstr ""
+
+#: views/admin/story.py:41
+msgid "attributes"
+msgstr ""
+
+#: views/admin/story.py:170
+msgid "About page composition"
+msgstr ""
+
+#: views/admin/story.py:172
+msgid ""
+"The public About page automatically combines your main project, sub-"
+"projects, team members, partner institutions, and their relationships."
+msgstr ""
+
+#: views/admin/story.py:177
+msgid "Edit Projects"
+msgstr ""
+
+#: views/admin/story.py:181
+msgid "Edit Team & Partners"
+msgstr ""
+
+#: views/admin/story.py:185
+msgid "Configure Menu Layout"
+msgstr ""
+
+#: views/admin/story.py:198
+msgid "Outcome section"
+msgstr ""
+
+#: views/admin/story.py:200
+msgid ""
+"Dedicated outcome controls will appear here. Meanwhile, you can enable or"
+" switch the Outcome page mode under Navigation & Menu."
+msgstr ""
+
+#: views/admin/story.py:204
+msgid "Manage Menu Visibility"
+msgstr ""
+
+#: views/admin/story.py:229
+msgid "Website URL must use http:// or https://."
+msgstr ""
+
+#: views/admin/story.py:243
+msgid "Invalid category."
+msgstr ""
+
+#: views/admin/story.py:252
+msgid "Entry added successfully!"
+msgstr ""
+
+#: views/admin/story.py:258
+#, python-format
+msgid "Error adding entry %(name)s: Only one main project allowed"
+msgstr ""
+
+#: views/admin/story.py:263
+msgid "Error adding entry."
+msgstr ""
+
+#: views/admin/story.py:274
+msgid "Main Project cannot be deleted"
+msgstr ""
+
+#: views/admin/story.py:277
+msgid "Entry deleted successfully!"
+msgstr ""
+
+#: views/admin/story.py:288
+msgid "Configuration ID is required"
+msgstr ""
+
+#: views/admin/story.py:308
+#, python-format
+msgid "\"%(name)s\" updated successfully"
+msgstr ""
+
+#: views/admin/story.py:313
+msgid "Error updating entry."
+msgstr ""
+
+#: views/admin/story.py:335
+msgid "Link added successfully"
+msgstr ""
+
+#: views/admin/story.py:340
+msgid "Failed to add link: Invalid data provided"
+msgstr ""
+
+#: views/admin/story.py:354
+msgid "Link deleted successfully"
+msgstr ""
+
+#: views/admin/story.py:389
+msgid "Publication URL must use http:// or https://."
+msgstr ""
+
+#: views/admin/story.py:415
 msgid "Publication added successfully."
 msgstr ""
 
-#: views/admin.py:1817
+#: views/admin/story.py:418
+msgid "Error adding publication."
+msgstr ""
+
+#: views/admin/story.py:429
 msgid "No publication ID provided."
 msgstr ""
 
-#: views/admin.py:1827
+#: views/admin/story.py:436
+msgid "Invalid publication input."
+msgstr ""
+
+#: views/admin/story.py:443
 msgid "Publication updated successfully."
 msgstr ""
 
-#: views/admin.py:1836
+#: views/admin/story.py:447
+msgid "Error updating publication."
+msgstr ""
+
+#: views/admin/story.py:458
 msgid "Publication deleted successfully."
 msgstr ""
 
-#: views/admin.py:1848
+#: views/admin/story.py:462
+msgid "Error deleting publication."
+msgstr ""
+
+#: views/admin/story.py:476
 msgid "Could not fetch metadata for this DOI."
 msgstr ""
 
-#: views/admin.py:1860
+#: views/admin/story.py:489
 msgid "Publication types updated successfully."
 msgstr ""
 
-#: views/admin.py:1863
+#: views/admin/story.py:492
 msgid "Error updating publication types"
 msgstr ""
 
-#: views/login.py:48
-msgid "Your account is inactive."
+#: views/admin/system.py:105
+msgid "Entity cache warm-up started in background."
 msgstr ""
 
-#: views/login.py:50
-msgid "Incorrect password."
+#: views/admin/system.py:107
+msgid "An entity cache warm-up is already running."
 msgstr ""
 
-#: views/login.py:52
-msgid "User not found."
+#: views/admin/system.py:110
+msgid "Could not start entity cache warm-up."
 msgstr ""
 
-#: views/views.py:189
-#, python-format
-msgid "Failed to clear cache: %(error)s"
+#: views/admin/system.py:144
+msgid "cache cleared"
+msgstr ""
+
+#: views/admin/system.py:194
+msgid "system cache refreshed"
+msgstr ""
+
+#: views/admin/system.py:198
+msgid "Vocabulary cache preload started in background."
+msgstr ""
+
+#: views/admin/system.py:201
+msgid "Vocabulary cache preload is already running."
+msgstr ""
+
+#: views/admin/system.py:205
+msgid "Could not start vocabulary cache preload."
+msgstr ""
+
+#: views/admin/system.py:226
+msgid "Database backup timed out. Check logs for details."
+msgstr ""
+
+#: views/admin/system.py:230
+msgid "Database backup failed. Check logs for details."
+msgstr ""
+
+#: views/admin/system.py:234 views/admin/system.py:270
+msgid "An unexpected error occurred. Check logs for details."
+msgstr ""
+
+#: views/admin/system.py:245
+msgid "No file part"
+msgstr ""
+
+#: views/admin/system.py:250
+msgid "No selected file"
+msgstr ""
+
+#: views/admin/system.py:256
+msgid "Database restored successfully."
+msgstr ""
+
+#: views/admin/system.py:258
+msgid "Invalid dump file. Please upload a .dump backup."
+msgstr ""
+
+#: views/admin/system.py:262
+msgid "Database restore timed out. Check logs for details."
+msgstr ""
+
+#: views/admin/system.py:266
+msgid "Database restore failed. Check logs for details."
+msgstr ""
+
+#: views/admin/system.py:293
+msgid "Reset is only allowed in debug or testing mode."
+msgstr ""
+
+#: views/admin/system.py:297
+msgid "reset database"
 msgstr ""
 

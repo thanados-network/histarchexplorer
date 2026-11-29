@@ -2,7 +2,6 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any, Optional
 
-import requests  # type: ignore[import-untyped]
 from flask import g, url_for
 
 from histarchexplorer import app, cache
@@ -12,6 +11,7 @@ from histarchexplorer.api.util import (
     get_description_translated,
     get_divisions,
     get_render_type, split_date_string)
+from histarchexplorer.services.cache_jobs import requests
 from histarchexplorer.services.entity_cache import record_entity_cached
 
 
@@ -425,9 +425,13 @@ class PresentationView:
             if not f.get("publicShareable") or not f.get("license"):
                 continue
             iiif_base = f.get('IIIFManifest')
+            public_base = str(app.config.get('PUBLIC_BASE_URL') or '').rstrip(
+                '/')
+            fallback_url = f"{url_for('index', _external=True)}entity/"
+            base_entity_url = (
+                f"{public_base}/entity/" if public_base else fallback_url)
             iiif_manifest = (
-                f"{iiif_base}?url={url_for('index', _external=True)}entity/"
-                if iiif_base else None)
+                f"{iiif_base}?url={base_entity_url}" if iiif_base else None)
             mimetype = f.get("mimetype")
             files.append(File(
                 id=int(f.get("id") or 0),

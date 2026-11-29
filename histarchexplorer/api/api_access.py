@@ -1,10 +1,10 @@
 from typing import Any, Optional
 
-import requests
 from flask import g
 
 from histarchexplorer import app, cache
 from histarchexplorer.api.parser import Parser
+from histarchexplorer.services.cache_jobs import requests
 
 PROXIES = {
     "http": app.config['API_PROXY'],
@@ -44,7 +44,7 @@ class ApiAccess:
     @cache.memoize()
     def get_vocabulary_detail(id_: int) -> dict[str, Any]:
         """Return the unchanged detail of a positive vocabulary type ID."""
-        if type(id_) is not int or id_ <= 0:
+        if not isinstance(id_, int) or isinstance(id_, bool) or id_ <= 0:
             raise ValueError('Vocabulary IDs must be positive integers')
         return ApiAccess._get_vocabulary(str(id_))
 
@@ -115,11 +115,16 @@ class ApiAccess:
                 - license (str): License identifier.
                 - publicShareable (bool): Shareability flag.
         """
-        return requests.get(
+        response = requests.get(
             f"{app.config['API_URL']}files_of_entities/",
             headers=g.api_headers,
             proxies=PROXIES,
-            timeout=60).json()
+            timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError('Invalid files_of_entities payload')
+        return payload
 
     @staticmethod
     @cache.memoize()
@@ -139,11 +144,16 @@ class ApiAccess:
                   keys: 'identifier', 'label', 'descriptions'.
                 - isStandard (bool): Whether it is a standard system type.
         """
-        return requests.get(
+        response = requests.get(
             f"{app.config['API_URL']}type_by_view_class/",
             headers=g.api_headers,
             proxies=PROXIES,
-            timeout=20).json()
+            timeout=20)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError('Invalid type_tree payload')
+        return payload
 
     @staticmethod
     @cache.memoize()
@@ -170,12 +180,17 @@ class ApiAccess:
         Retrieves a list of matching entity objects from the system class
         endpoint using the given parser parameters.
         """
-        req = requests.get(
+        response = requests.get(
             f"{app.config['API_URL']}system_class/{class_}",
             params=parser.__dict__,
             proxies=PROXIES,
-            timeout=60).json()
-        return req['results']
+            timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        if (not isinstance(payload, dict)
+                or not isinstance(payload.get('results'), list)):
+            raise ValueError('Invalid system_class payload')
+        return payload['results']
 
     @staticmethod
     def get_table_rows(
@@ -195,12 +210,17 @@ class ApiAccess:
             'system_classes': classes,
             'table_columns': table_columns,
             'limit': limit}
-        return requests.get(
+        response = requests.get(
             f"{app.config['API_URL']}table_rows/",
             params=params,
             headers=g.api_headers,
             proxies=PROXIES,
-            timeout=30).json()
+            timeout=30)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError('Invalid table_rows payload')
+        return payload
 
     @staticmethod
     @cache.memoize()
@@ -221,7 +241,7 @@ class ApiAccess:
     @staticmethod
     def get_case_study(id_: int) -> dict[str, Any] | None:
         """Fetch metadata for a single case study via API v1."""
-        if type(id_) is not int or id_ <= 0:
+        if not isinstance(id_, int) or isinstance(id_, bool) or id_ <= 0:
             raise ValueError('Case study IDs must be positive integers')
         response = requests.get(
             f'{ApiAccess._api_v1_base()}/case-studies/{id_}',
@@ -298,7 +318,7 @@ class ApiAccess:
     @staticmethod
     def get_p46_child_ids(id_: int) -> list[int]:
         """Return direct P46 child IDs from the subunits API endpoint."""
-        if type(id_) is not int or id_ <= 0:
+        if not isinstance(id_, int) or isinstance(id_, bool) or id_ <= 0:
             return []
         try:
             payload = ApiAccess.get_subunits(id_)
@@ -357,7 +377,8 @@ class ApiAccess:
                 if not isinstance(item, dict):
                     continue
                 raw_id = item.get('id')
-                if type(raw_id) is not int or raw_id in seen_ids:
+                if (isinstance(raw_id, bool) or not isinstance(raw_id, int)
+                        or raw_id in seen_ids):
                     continue
                 bounds = item.get('bounds')
                 if not isinstance(bounds, list) or len(bounds) < 2:
@@ -376,4 +397,3 @@ class ApiAccess:
             page += 1
 
         return overlays
-

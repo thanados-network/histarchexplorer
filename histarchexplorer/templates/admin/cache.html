@@ -1,7 +1,8 @@
 {% set job_states = {
   'idle': _('Not started'), 'queued': _('Queued'), 'running': _('Running'),
   'completed': _('Completed'), 'partial': _('Completed with errors'),
-  'failed': _('Failed'), 'interrupted': _('Interrupted')
+  'failed': _('Failed'), 'interrupted': _('Interrupted'),
+  'cancelled': _('Cancelled')
 } %}
 {% set stats = cache_statistics %}
 {% set backend = stats.backend %}
@@ -18,7 +19,8 @@
     <h5 class="card-title">{{ title }}</h5>
     <p class="mb-2">
       <span class="badge bg-secondary" data-job-field="state">{{ job_states.get(job.state, job.state) }}</span>
-      {% if job.mode %}<span class="badge bg-light text-dark border" data-job-field="mode">{{ job.mode }}</span>{% endif %}
+      <span class="badge bg-light text-dark border {% if not job.mode %}d-none{% endif %}"
+            data-job-mode>{{ job.mode }}</span>
     </p>
     <progress class="w-100" max="{{ job.total or 1 }}" value="{{ done }}" data-job-progress></progress>
     <dl class="row mb-0 small">
@@ -33,21 +35,26 @@
       <dt class="col-6">{{ _('Finished') }}</dt>
       <dd class="col-6" data-job-field="finished_at">{{ job.finished_at or '—' }}</dd>
     </dl>
-    {% if job.errors %}
-    <details class="mt-2 small">
+    <details class="mt-2 small {% if not job.errors %}d-none{% endif %}" data-job-errors>
       <summary>{{ _('Recent errors') }}</summary>
-      <ul class="mb-0">
+      <ul class="mb-0" data-job-errors-list>
         {% for error in job.errors %}
         <li>#{{ error.id }}: {{ error.error }}</li>
         {% endfor %}
       </ul>
     </details>
-    {% endif %}
+    <button type="button"
+            class="btn btn-outline-danger btn-sm mt-3 {% if job.state not in ('queued', 'running') %}d-none{% endif %}"
+            data-cancel-job="{{ key }}"
+            data-cancel-url="{{ url_for('admin_system.cancel_cache_job', job_name=key) }}"
+            data-confirm-label="{{ _('Cancel this background job?') }}">
+      <i class="bi bi-stop-circle me-1"></i>{{ _('Cancel job') }}
+    </button>
   </div>
 </div>
 {% endmacro %}
 
-<div class="w-100" id="cacheDashboard" data-status-url="{{ url_for('cache_status') }}">
+<div class="w-100" id="cacheDashboard" data-status-url="{{ url_for('admin_system.cache_status') }}">
   <div class="row g-3 mb-4">
     <div class="col-md-6 col-xl-3">
       <div class="card h-100 shadow-sm">
@@ -95,7 +102,8 @@
                   [('fetched', _('Fetched')), ('skipped', _('Already cached')), ('failed', _('Failed'))]) }}
     </div>
     <div class="col-md-6 col-xl-3">
-      {{ job_card('vocabulary', _('Vocabulary cache'), vocabulary_cache_status, vocabulary_cache_status.successful,
+      {{ job_card('vocabulary', _('Vocabulary cache'), vocabulary_cache_status,
+                  vocabulary_cache_status.successful + vocabulary_cache_status.failed,
                   [('failed', _('Failed'))]) }}
     </div>
   </div>
@@ -125,5 +133,26 @@
             title="{{ _('Clear the cache to free up space') }}">
       {{ _('clear cache') | upper }}
     </button>
+  </div>
+
+  <div class="card border-0 shadow-sm mt-4">
+    <div class="card-body">
+      <h6 class="card-title mb-3">{{ _('Cache Retention Settings') }}</h6>
+      <form method="POST" action="{{ url_for('admin_system.update_cache_settings') }}"
+            class="row g-3 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-sm-6 col-md-4 col-lg-3">
+          <label for="entity_cache_max_age_days" class="form-label small fw-semibold">
+            {{ _('Entity max age (days)') }}
+          </label>
+          <input type="number" class="form-control" id="entity_cache_max_age_days"
+                 name="entity_cache_max_age_days" min="1" max="365" required
+                 value="{{ settings.entity_cache_max_age_days }}">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">{{ _('save') }}</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>

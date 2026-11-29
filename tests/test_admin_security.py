@@ -37,21 +37,49 @@ def test_restore_db_rejects_sql_and_non_pgdmp(
             mock_run.assert_not_called()
 
 
+def _fake_restore_subprocess(cmd, **_kwargs):
+    if cmd[0] == 'pg_restore' and '-l' in cmd:
+        return MagicMock(
+            returncode=0,
+            stdout=(
+                '6; 2615 1 SCHEMA - tng openatlas\n'
+                '220; 1259 2 TABLE tng system_settings openatlas\n'))
+    if cmd[0] == 'pg_restore' and '-f' in cmd:
+        sql_path = cmd[cmd.index('-f') + 1]
+        with open(sql_path, 'w', encoding='utf-8') as handle:
+            handle.write('CREATE TABLE tng.system_settings (key text);\n')
+    return MagicMock(returncode=0)
+
+
 def test_restore_db_accepts_pgdmp_single_transaction(
         authenticated_client: FlaskClient) -> None:
     data = {'sql_file': (io.BytesIO(b'PGDMP\x01\x00test'), 'backup.dump')}
-    with patch('subprocess.run') as mock_run:
+    captured: list[tuple[list[str], str]] = []
+
+    def _recording_run(cmd, **kwargs):
+        result = _fake_restore_subprocess(cmd, **kwargs)
+        sql_head = ''
+        if cmd[0] == 'psql' and '-f' in cmd:
+            sql_path = cmd[cmd.index('-f') + 1]
+            with open(sql_path, encoding='utf-8') as handle:
+                sql_head = handle.read(200)
+        captured.append((list(cmd), sql_head))
+        return result
+
+    with patch('subprocess.run', side_effect=_recording_run):
         rv = authenticated_client.post(
             '/admin/restore_db',
             data=data,
             content_type='multipart/form-data',
             follow_redirects=True)
         assert rv.status_code == 200
-        mock_run.assert_called_once()
-        cmd = mock_run.call_args[0][0]
-        assert cmd[0] == 'pg_restore'
-        assert '--single-transaction' in cmd
-        assert '--exit-on-error' in cmd
+        assert len(captured) == 3
+        psql_cmd, psql_sql = captured[-1]
+        assert psql_cmd[0] == 'psql'
+        assert '--single-transaction' in psql_cmd
+        assert 'ON_ERROR_STOP=1' in psql_cmd
+        assert psql_sql.startswith(
+            'DROP SCHEMA IF EXISTS tng CASCADE;\nCREATE SCHEMA tng;\n')
 
 
 def test_db_ops_require_admin_role(client: FlaskClient) -> None:
@@ -59,7 +87,7 @@ def test_db_ops_require_admin_role(client: FlaskClient) -> None:
         is_authenticated=True, is_active=True, is_anonymous=False,
         id=2, username='mgr', group='manager')
     with patch('flask_login.utils._get_user', return_value=manager):
-        assert client.get('/admin/backup_db').status_code == 403
+        assert client.post('/admin/backup_db').status_code == 403
         assert client.post('/admin/restore_db', data={}).status_code == 403
         assert client.post('/reset').status_code == 403
 
@@ -92,11 +120,19 @@ def test_mutating_routes_reject_get(
 def test_admin_tab_like_mutating_paths_do_not_mutate_on_get(
         authenticated_client: FlaskClient) -> None:
     with patch('histarchexplorer.models.admin.Admin.delete_map') as m_map, \
-            patch('histarchexplorer.cache.clear') as m_clear, \
-            patch('histarchexplorer.views.admin.trigger_cache_warmup') as m_w, \
-            patch('histarchexplorer.views.admin.'
-                  'start_vocabulary_refresh') as m_voc, \
-            patch('histarchexplorer.views.admin.delete_publication') as m_pub:
+            patch('histarchexplorer.views.admin.system.cache.clear') as m_clr, \
+            patch(
+                'histarchexplorer.views.admin.system.'
+                'trigger_cache_warmup') as m_w, \
+            patch(
+                'histarchexplorer.views.admin.system.'
+                'start_vocabulary_refresh') as m_voc, \
+            patch(
+                'histarchexplorer.views.admin.system.'
+                'create_db_backup') as m_bk, \
+            patch(
+                'histarchexplorer.views.admin.story.'
+                'delete_publication') as m_pub:
         for path in [
                 '/admin/delete_map/1',
                 '/admin/clear-cache',
@@ -104,13 +140,15 @@ def test_admin_tab_like_mutating_paths_do_not_mutate_on_get(
                 '/admin/refresh-stale-entities',
                 '/admin/refresh-entity-cache',
                 '/admin/refresh-system-cache',
+                '/admin/backup_db',
                 '/admin/delete_publication/1']:
             rv = authenticated_client.get(path)
-            assert rv.status_code == 200
+            assert rv.status_code in (404, 405)
         m_map.assert_not_called()
-        m_clear.assert_not_called()
+        m_clr.assert_not_called()
         m_w.assert_not_called()
         m_voc.assert_not_called()
+        m_bk.assert_not_called()
         m_pub.assert_not_called()
 
 
@@ -444,20 +482,22 @@ def test_admin_database_uses_pgpassfile_and_timeout(tmp_path) -> None:
         'DATABASE_PORT': 5432,
         'DATABASE_NAME': 'tng',
         'DATABASE_USER': 'openatlas',
-        'DATABASE_PASS': 's3cr:et\\pass'}
+        'DATABASE_PASS': 's3cr:et\\pass',
+        'DATABASE_TMP_DIR': str(tmp_path / 'db-tmp')}
     captured: list[dict] = []
 
-    def _fake_run(_cmd, **kwargs):
-        passfile = kwargs['env']['PGPASSFILE']
-        with open(passfile, encoding='utf-8') as handle:
-            content = handle.read()
-        captured.append({
-            'env': dict(kwargs['env']),
-            'timeout': kwargs.get('timeout'),
-            'pgpass_exists': os.path.exists(passfile),
-            'pgpass_mode': os.stat(passfile).st_mode & 0o777,
-            'pgpass_content': content})
-        return MagicMock(returncode=0)
+    def _fake_run(cmd, **kwargs):
+        if 'PGPASSFILE' in kwargs.get('env', {}):
+            passfile = kwargs['env']['PGPASSFILE']
+            with open(passfile, encoding='utf-8') as handle:
+                content = handle.read()
+            captured.append({
+                'env': dict(kwargs['env']),
+                'timeout': kwargs.get('timeout'),
+                'pgpass_exists': os.path.exists(passfile),
+                'pgpass_mode': os.stat(passfile).st_mode & 0o777,
+                'pgpass_content': content})
+        return _fake_restore_subprocess(cmd, **kwargs)
 
     with patch('subprocess.run', side_effect=_fake_run):
         backup_path, _name = create_db_backup(cfg)
@@ -472,11 +512,13 @@ def test_admin_database_uses_pgpassfile_and_timeout(tmp_path) -> None:
     assert len(captured) == 2
     for call in captured:
         assert 'PGPASSWORD' not in call['env']
+        assert 'lock_timeout=' in call['env']['PGOPTIONS']
         assert call['timeout'] == 120
         assert call['pgpass_exists'] is True
         assert call['pgpass_mode'] == 0o600
         assert 's3cr\\:et\\\\pass' in call['pgpass_content']
         assert not os.path.exists(call['env']['PGPASSFILE'])
+    assert (os.stat(cfg['DATABASE_TMP_DIR']).st_mode & 0o777) == 0o700
 
 
 def test_entry_map_and_background_validation(
@@ -515,6 +557,8 @@ def test_entry_map_and_background_validation(
 
 
 def test_login_rate_limit(client: FlaskClient) -> None:
+    from histarchexplorer.views.login import reset_login_failures
+
     test_user = 'ratelimit_audit_user'
     try:
         with patch(
@@ -528,9 +572,13 @@ def test_login_rate_limit(client: FlaskClient) -> None:
                 'username': test_user, 'password': 'wrong'})
             assert rv_blocked.status_code == 429
             assert b'Too many failed login attempts.' in rv_blocked.data
+            cache.clear()
+            rv_still_blocked = client.post('/login', data={
+                'username': test_user, 'password': 'wrong'})
+            assert rv_still_blocked.status_code == 429
     finally:
         for ip in ('127.0.0.1', 'localhost', 'unknown'):
-            cache.delete(f'login_failures:{ip}:{test_user}')
+            reset_login_failures(test_user, ip)
 
 
 def _fetch_raw_settings(conn):
@@ -561,8 +609,10 @@ def test_menu_management_preserves_mandatory_items(
 
 def test_restore_db_clears_cache(authenticated_client: FlaskClient) -> None:
     data = {'sql_file': (io.BytesIO(b'PGDMP\x01\x00test'), 'backup.dump')}
-    with patch('subprocess.run'), \
-            patch('histarchexplorer.views.admin.cache.clear') as mock_clear:
+    with patch('subprocess.run', side_effect=_fake_restore_subprocess), \
+            patch(
+                'histarchexplorer.views.admin.system.cache.clear'
+                ) as mock_clear:
         rv = authenticated_client.post(
             '/admin/restore_db',
             data=data,

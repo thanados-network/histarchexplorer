@@ -9,20 +9,33 @@ that claims to be active while nobody holds the lock is reported as
 import fcntl
 import json
 import os
+import signal
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-import requests
+import requests as requests  # type: ignore[import-untyped]
 from flask import current_app, g
 
 ACTIVE_STATES = ('queued', 'running')
 MAX_ATTEMPTS = 3
 ROOT = Path(__file__).resolve().parents[2]
+
+_CHILD_LOCK = threading.Lock()
+_CHILD_PROCESSES: list[subprocess.Popen[Any]] = []
+
+
+def track_child_process(proc: subprocess.Popen[Any]) -> None:
+    """Reap finished detached workers and retain only active handles."""
+    with _CHILD_LOCK:
+        alive = [child for child in _CHILD_PROCESSES if child.poll() is None]
+        alive.append(proc)
+        _CHILD_PROCESSES[:] = alive
 
 
 def timestamp() -> str:
@@ -43,6 +56,31 @@ class JobTracker:
     @property
     def _status_path(self) -> Path:
         return self.directory / f'{self.name}.json'
+
+    @property
+    def _status_lock_path(self) -> Path:
+        return self.directory / f'{self.name}.status.lock'
+
+    @property
+    def _log_path(self) -> Path:
+        return self.directory / f'{self.name}.log'
+
+    @property
+    def _pid_path(self) -> Path:
+        return self.directory / f'{self.name}.pid'
+
+    @property
+    def _cancel_path(self) -> Path:
+        return self.directory / f'{self.name}.cancel'
+
+    def is_cancelled(self) -> bool:
+        return self._cancel_path.exists()
+
+    def clear_cancel(self) -> None:
+        self._cancel_path.unlink(missing_ok=True)
+
+    def clear_pid(self) -> None:
+        self._pid_path.unlink(missing_ok=True)
 
     def lock(self) -> Optional[int]:
         """Return a file descriptor holding the job lock, or None if busy."""
@@ -66,16 +104,19 @@ class JobTracker:
                 for key, value in self.defaults.items()}
 
     def write(self, **fields: Any) -> dict[str, Any]:
-        """Merge fields into the status with an atomic file replacement."""
-        status = self.read()
-        status.update(fields, updated_at=timestamp())
-        temporary = self._status_path.with_suffix(f'.{uuid.uuid4().hex}.tmp')
-        try:
-            temporary.write_text(json.dumps(status))
-            os.replace(temporary, self._status_path)
-        finally:
-            temporary.unlink(missing_ok=True)
-        return status
+        """Serialize and merge fields with an atomic file replacement."""
+        with self._status_lock_path.open('a', encoding='utf-8') as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            status = self.read()
+            status.update(fields, updated_at=timestamp())
+            temporary = self._status_path.with_suffix(
+                f'.{uuid.uuid4().hex}.tmp')
+            try:
+                temporary.write_text(json.dumps(status))
+                os.replace(temporary, self._status_path)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return status
 
     def status(self) -> dict[str, Any]:
         """Return the status, flagging active jobs whose worker died."""
@@ -98,22 +139,44 @@ class JobTracker:
         if fd is None:
             return False
         try:
+            self.clear_cancel()
             now = timestamp()
             self.write(**dict(
                 self.defaults, **initial, state='queued', started_at=now,
                 finished_at=''))
-            subprocess.Popen(
-                [sys.executable, str(ROOT / script), '--lock-fd', str(fd),
-                 *arguments],
-                cwd=str(ROOT), pass_fds=(fd,), start_new_session=True,
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL)
+            with open(self._log_path, 'ab') as log_file:
+                proc = subprocess.Popen(
+                    [sys.executable, str(ROOT / script), '--lock-fd', str(fd),
+                     *arguments],
+                    cwd=str(ROOT), pass_fds=(fd,), start_new_session=True,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=log_file)
+            pid = getattr(proc, 'pid', None)
+            if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+                self._pid_path.write_text(str(pid), encoding='utf-8')
+            track_child_process(proc)
             return True
         except Exception:
             self.write(state='failed', finished_at=timestamp())
             raise
         finally:
             os.close(fd)
+
+    def cancel(self) -> bool:
+        """Signal an active worker to stop and mark the job cancelled."""
+        if self.status().get('state') not in ACTIVE_STATES:
+            return False
+        self._cancel_path.write_text(timestamp(), encoding='utf-8')
+        try:
+            raw_pid = self._pid_path.read_text(encoding='utf-8').strip()
+            pid = int(raw_pid) if raw_pid.isdigit() else 0
+            if pid > 0 and pid != os.getpid():
+                os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        self.clear_pid()
+        self.write(state='cancelled', finished_at=timestamp())
+        return True
 
 
 def retry_transient(operation: Callable[[], Any]) -> Any:
@@ -132,6 +195,7 @@ def retry_transient(operation: Callable[[], Any]) -> Any:
             if not transient or attempt == MAX_ATTEMPTS - 1:
                 raise
             time.sleep(2 ** attempt)
+    raise RuntimeError('Retry attempts exhausted')  # pragma: no cover
 
 
 def set_api_headers() -> None:

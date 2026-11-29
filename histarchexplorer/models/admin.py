@@ -1,5 +1,5 @@
 from collections import defaultdict
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from flask import g
 
@@ -36,15 +36,103 @@ class Admin:
         self.config_classes = g.config_classes
         self.admin_fields = fields if fields is not None else g.admin_fields
         self.language = g.language
-        self.logos_with_ids = self.get_all_logos_with_ids()
-        self.assets_with_ids = self.get_all_assets_with_ids()
-        self.teams_with_ids = self.get_all_teams_with_ids()
-        self.logos = [logo['filename'] for logo in self.logos_with_ids]
-        self.assets = [asset['filename'] for asset in self.assets_with_ids]
-        self.teams = [team['filename'] for team in self.teams_with_ids]
-        self.icons = self.get_files_by_type('icon')
-        self.licenses = self.get_licenses()
-        self.file_licenses = self.get_file_licenses()
+        self._cache: dict[str, Any] = {}
+
+    def _cached(self, key: str, loader: Callable[[], Any]) -> Any:
+        if key not in self._cache:
+            self._cache[key] = loader()
+        return self._cache[key]
+
+    @property
+    def logos_with_ids(self) -> list[dict[str, Any]]:
+        return self._cached('logos', self.get_all_logos_with_ids)
+
+    @property
+    def assets_with_ids(self) -> list[dict[str, Any]]:
+        return self._cached('assets', self.get_all_assets_with_ids)
+
+    @property
+    def teams_with_ids(self) -> list[dict[str, Any]]:
+        return self._cached('teams', self.get_all_teams_with_ids)
+
+    @property
+    def logos(self) -> list[str]:
+        return [logo['filename'] for logo in self.logos_with_ids]
+
+    @property
+    def assets(self) -> list[str]:
+        return [asset['filename'] for asset in self.assets_with_ids]
+
+    @property
+    def teams(self) -> list[str]:
+        return [team['filename'] for team in self.teams_with_ids]
+
+    @property
+    def icons(self) -> list[dict[str, Any]]:
+        return self._cached('icons', lambda: self.get_files_by_type('icon'))
+
+    @property
+    def licenses(self) -> list[dict[str, Any]]:
+        return self._cached('licenses', self.get_licenses)
+
+    @property
+    def file_licenses(self) -> dict[str, Any]:
+        return self._cached('file_licenses', self.get_file_licenses)
+
+    @staticmethod
+    def _fetch_dashboard_counts() -> dict[str, int]:
+        g.cursor.execute("""
+            SELECT
+                (SELECT COUNT(*) FROM tng.publications) AS publications_count,
+                (SELECT COUNT(*) FROM tng.maps) AS maps_count,
+                (SELECT COUNT(*) FROM tng.files) AS files_count,
+                (SELECT COUNT(*) FROM tng.licenses) AS licenses_count""")
+        row = g.cursor.fetchone()
+        if not row:
+            return {
+                'publications_count': 0,
+                'maps_count': 0,
+                'files_count': 0,
+                'licenses_count': 0}
+        if isinstance(row, dict):
+            return {k: int(row[k]) for k in row}
+        return {
+            'publications_count': int(row[0]),
+            'maps_count': int(row[1]),
+            'files_count': int(row[2]),
+            'licenses_count': int(row[3])}
+
+    @staticmethod
+    def get_dashboard_summary() -> dict[str, Any]:
+        """Return lightweight counts and readiness flags for /admin/."""
+        config_classes = getattr(g, 'config_classes', {})
+        config_entities = getattr(g, 'config_entities', [])
+        main_id = config_classes.get('main-project')
+        proj_id = config_classes.get('project')
+        stakeholder_ids = {
+            config_classes.get('person'),
+            config_classes.get('institution'),
+            config_classes.get('attribute')}
+        has_main = any(e.class_id == main_id for e in config_entities)
+        projects_count = sum(
+            1 for e in config_entities if e.class_id in {main_id, proj_id})
+        stakeholders_count = sum(
+            1 for e in config_entities if e.class_id in stakeholder_ids)
+        ext_ids = getattr(g.settings, 'external_identifiers', {})
+        missing_identifiers = sum(
+            1 for v in ext_ids.values()
+            if isinstance(v, dict) and v.get('is_missing'))
+        counts = Admin._fetch_dashboard_counts()
+        return {
+            'has_main_project': has_main,
+            'projects_count': projects_count,
+            'stakeholders_count': stakeholders_count,
+            'publications_count': counts['publications_count'],
+            'maps_count': counts['maps_count'],
+            'files_count': counts['files_count'],
+            'licenses_count': counts['licenses_count'],
+            'filters_count': len(getattr(g, 'predefined_filters', [])),
+            'missing_identifiers_count': missing_identifiers}
 
     @staticmethod
     def get_files_by_type(file_type: str) -> list[dict[str, Any]]:

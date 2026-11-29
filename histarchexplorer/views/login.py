@@ -1,4 +1,6 @@
-from typing import Optional
+import threading
+import time
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 from bcrypt import checkpw, gensalt, hashpw
@@ -9,7 +11,12 @@ from flask_login import (
 from werkzeug import Response
 from werkzeug.utils import redirect
 
-from histarchexplorer import app, cache
+try:
+    import redis
+except ImportError:
+    redis = None  # type: ignore[assignment]
+
+from histarchexplorer import app
 from histarchexplorer.forms.login import LoginForm
 from histarchexplorer.models.user import User
 
@@ -18,6 +25,11 @@ login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 _DUMMY_BCRYPT_HASH = hashpw(b'dummy-password', gensalt())
+
+_AUTH_RATE_PREFIX = 'histarchexplorer_auth:'
+_RATE_LIMIT_LOCK = threading.Lock()
+_RATE_LIMIT_STORE: dict[str, tuple[int, float]] = {}
+_REDIS_RATE_CLIENTS: dict[str, Any] = {}
 
 
 def _is_safe_next_url(target: Optional[str]) -> bool:
@@ -30,11 +42,84 @@ def _is_safe_next_url(target: Optional[str]) -> bool:
     return not parsed.scheme and not parsed.netloc
 
 
-def _login_rate_key(username: str) -> str:
-    """Build a cache key for tracking failed logins per IP and username."""
-    ip_addr = request.remote_addr or 'unknown'
+def _login_rate_key(
+        username: str, ip_addr: Optional[str] = None) -> str:
+    """Build a key for tracking failed logins per IP and username."""
+    addr = ip_addr if ip_addr is not None else (
+        request.remote_addr or 'unknown')
     user_part = (username or '').strip().lower()
-    return f'login_failures:{ip_addr}:{user_part}'
+    return f'login_failures:{addr}:{user_part}'
+
+
+def _get_rate_redis() -> Any:
+    """Return a cached Redis client isolated from CACHE_KEY_PREFIX."""
+    if (redis is None
+            or app.config.get('CACHE_TYPE') != 'RedisCache'
+            or not app.config.get('CACHE_REDIS_URL')):
+        return None
+    url = str(app.config['CACHE_REDIS_URL'])
+    with _RATE_LIMIT_LOCK:
+        client = _REDIS_RATE_CLIENTS.get(url)
+        if client is None:
+            client = redis.Redis.from_url(
+                url, socket_connect_timeout=1, socket_timeout=1)
+            _REDIS_RATE_CLIENTS[url] = client
+        return client
+
+
+def _get_login_failures(rate_key: str) -> int:
+    client = _get_rate_redis()
+    if client is not None:
+        try:
+            return int(client.get(f'{_AUTH_RATE_PREFIX}{rate_key}') or 0)
+        except Exception:
+            pass
+    now = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        entry = _RATE_LIMIT_STORE.get(rate_key)
+        if entry is None:
+            return 0
+        count, expires_at = entry
+        if expires_at <= now:
+            _RATE_LIMIT_STORE.pop(rate_key, None)
+            return 0
+        return count
+
+
+def _increment_login_failures(rate_key: str, window: int) -> int:
+    client = _get_rate_redis()
+    if client is not None:
+        try:
+            full_key = f'{_AUTH_RATE_PREFIX}{rate_key}'
+            count = int(client.incr(full_key))
+            if count == 1:
+                client.expire(full_key, window)
+            return count
+        except Exception:
+            pass
+    now = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        entry = _RATE_LIMIT_STORE.get(rate_key)
+        if entry is None or entry[1] <= now:
+            count = 1
+        else:
+            count = entry[0] + 1
+        _RATE_LIMIT_STORE[rate_key] = (count, now + window)
+        return count
+
+
+def reset_login_failures(
+        username: str, ip_addr: Optional[str] = None) -> None:
+    """Clear login failure rate-limit state for a username and IP."""
+    rate_key = _login_rate_key(username, ip_addr)
+    client = _get_rate_redis()
+    if client is not None:
+        try:
+            client.delete(f'{_AUTH_RATE_PREFIX}{rate_key}')
+        except Exception:
+            pass
+    with _RATE_LIMIT_LOCK:
+        _RATE_LIMIT_STORE.pop(rate_key, None)
 
 
 @login_manager.user_loader
@@ -54,11 +139,12 @@ def login() -> str | Response | tuple[str, int]:
 
     form = LoginForm()
     if form.validate_on_submit():
-        rate_key = _login_rate_key(form.username.data or '')
+        username = form.username.data or ''
+        rate_key = _login_rate_key(username)
         max_attempts = int(
             app.config.get('LOGIN_RATE_LIMIT_MAX_ATTEMPTS', 10))
         window = int(app.config.get('LOGIN_RATE_LIMIT_WINDOW', 300))
-        attempts = int(cache.get(rate_key) or 0)
+        attempts = _get_login_failures(rate_key)
         if attempts >= max_attempts:
             flash(
                 _('Too many failed login attempts. '
@@ -76,7 +162,7 @@ def login() -> str | Response | tuple[str, int]:
         except ValueError:
             valid_password = False
         if user and valid_password and user.active:
-            cache.delete(rate_key)
+            reset_login_failures(username)
             login_user(user)
             next_url = request.args.get('next')
             target = (
@@ -84,7 +170,7 @@ def login() -> str | Response | tuple[str, int]:
                     next_url is not None and _is_safe_next_url(next_url))
                 else url_for('index'))
             return redirect(target)
-        cache.set(rate_key, attempts + 1, timeout=window)
+        _increment_login_failures(rate_key, window)
         flash(_('Invalid username or password.'), 'error')
     return render_template('login.html', form=form)
 

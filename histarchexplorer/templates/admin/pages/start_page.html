@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% block admin_content %}
+  <ul class="nav nav-pills mb-4" id="startPageSubtabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if active_subtab == 'background' %}active{% endif %}"
+              id="start-bg-tab" data-bs-toggle="pill" data-bs-target="#start-bg-pane"
+              type="button" role="tab" aria-controls="start-bg-pane"
+              aria-selected="{{ 'true' if active_subtab == 'background' else 'false' }}">
+        <i class="bi bi-image me-1"></i>{{ _('Landing Background') }}
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if active_subtab == 'maps' %}active{% endif %}"
+              id="start-maps-tab" data-bs-toggle="pill" data-bs-target="#start-maps-pane"
+              type="button" role="tab" aria-controls="start-maps-pane"
+              aria-selected="{{ 'true' if active_subtab == 'maps' else 'false' }}">
+        <i class="bi bi-map me-1"></i>{{ _('Base Maps') }}
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="startPageSubtabContent">
+    <div class="tab-pane fade {% if active_subtab == 'background' %}show active{% endif %}"
+         id="start-bg-pane" role="tabpanel" aria-labelledby="start-bg-tab" tabindex="0">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          {% include 'admin/index_page_options.html' %}
+        </div>
+      </div>
+    </div>
+    <div class="tab-pane fade {% if active_subtab == 'maps' %}show active{% endif %}"
+         id="start-maps-pane" role="tabpanel" aria-labelledby="start-maps-tab" tabindex="0">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          {% include 'admin/maps.html' %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block admin_modals %}
+  {% include 'admin/partials/modal_delete_confirm.html' %}
+  {% include 'admin/partials/modal_image_selector.html' %}
+{% endblock %}
+
+{% block admin_scripts %}
+  <script src="{{ url_for('static', filename='node_modules/sortablejs/Sortable.min.js') }}"></script>
+{% endblock %}
