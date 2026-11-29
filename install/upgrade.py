@@ -39,8 +39,14 @@ def get_applied_versions(cursor: Any) -> set[str]:
 
 def get_pending_migrations(cursor: Any) -> list[str]:
     """Find and return list of unapplied migration version strings."""
-    create_migrations_table(cursor)
-    applied = get_applied_versions(cursor)
+    cursor.execute("SELECT to_regclass('tng.schema_migrations') AS reg;")
+    row = cursor.fetchone()
+    reg = row['reg'] if isinstance(row, dict) else (row[0] if row else None)
+    if reg is None:
+        create_migrations_table(cursor)
+        applied: set[str] = set()
+    else:
+        applied = get_applied_versions(cursor)
 
     base_dir = Path(__file__).resolve().parent / 'upgrade'
     sql_files = list(base_dir.glob('[0-9]*.[0-9]*.[0-9]*.sql'))

@@ -3,6 +3,8 @@ from typing import Any
 
 from flask import g
 
+from histarchexplorer import get_openatlas_cursor
+
 
 def get_entities_list(where_sql: str, params: tuple) -> list[dict[str, Any]]:
     query = f"""
@@ -46,8 +48,9 @@ FROM model.entity a JOIN model.link l1 ON l1.domain_id = a.id
 JOIN all_children ac ON l1.range_id = ac.id
 JOIN model.entity c ON c.id = ac.id WHERE l1.property_code = 'P2')) e {where_sql}
     """
-    g.openatlas_cursor.execute(query, params)
-    result = g.openatlas_cursor.fetchone()
+    cursor = get_openatlas_cursor()
+    cursor.execute(query, params)
+    result = cursor.fetchone()
     return result.get('items', []) if result else []
 
 
@@ -84,8 +87,9 @@ def get_geometries(where_sql: str, params: tuple) -> dict[str, Any] | list:
                   OR g.geom_linestring IS NOT NULL
               );
 """
-    g.openatlas_cursor.execute(geom_query, params)
-    result = g.openatlas_cursor.fetchone()
+    cursor = get_openatlas_cursor()
+    cursor.execute(geom_query, params)
+    result = cursor.fetchone()
     return result['geojson'] if result else []
 
 
@@ -96,8 +100,9 @@ def get_class_counts(where_sql: str, params: tuple) -> list[dict[str, Any]]:
                      {where_sql}
                      GROUP BY e.openatlas_class_name
                      """
-    g.openatlas_cursor.execute(count_query, params)
-    return g.openatlas_cursor.fetchall()
+    cursor = get_openatlas_cursor()
+    cursor.execute(count_query, params)
+    return cursor.fetchall()
 
 
 def get_case_study_infos(
@@ -135,6 +140,7 @@ def get_case_study_ids(cs_id: int) -> list[int]:
         WHERE range_id = %(cs_id)s
           AND property_code = 'P2';
     """
-    g.openatlas_cursor.execute(sql, {'cs_id': cs_id})
-    results = g.openatlas_cursor.fetchone()
+    cursor = get_openatlas_cursor()
+    cursor.execute(sql, {'cs_id': cs_id})
+    results = cursor.fetchone()
     return results['ids'] if results else []

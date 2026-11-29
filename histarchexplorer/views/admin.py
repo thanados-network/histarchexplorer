@@ -2,19 +2,21 @@ import json
 import os
 import re
 import subprocess
-from typing import Any, Optional
+import threading
+from typing import Any, Iterator, Optional
+from urllib.parse import urlparse
 
 from PIL import Image
-import requests
+import requests  # type: ignore[import-untyped]
 from flask import (
     abort, current_app, flash, g, jsonify, redirect, render_template,
-    request, send_file, url_for)
+    request, url_for)
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 from werkzeug import Response
 from werkzeug.utils import secure_filename
 
-from histarchexplorer import app, cache
+from histarchexplorer import app, cache, get_openatlas_cursor
 from histarchexplorer.api.api_access import ApiAccess
 from histarchexplorer.database.admin import (
     add_file_to_db, add_predefined_filter, delete_file_from_db,
@@ -35,8 +37,9 @@ from histarchexplorer.models.settings import (
 from histarchexplorer.services.admin_database import (
     create_db_backup, reset_database, restore_db_backup)
 from histarchexplorer.services.admin_files import (
-    FILE_TYPE_CONFIG, is_allowed_upload, is_safe_svg, is_valid_hex_color,
-    is_valid_http_url, sanitize_icon_value, send_uploaded_file)
+    FILE_TYPE_CONFIG, is_allowed_upload, is_safe_svg, is_safe_svg_file,
+    is_valid_hex_color, is_valid_http_url, sanitize_icon_value,
+    send_uploaded_file)
 from histarchexplorer.services.entity_cache import (
     entity_job, get_cache_statistics, start_entity_warmup)
 from histarchexplorer.services.vocabulary_cache import (
@@ -83,11 +86,12 @@ def _sync_external_identifiers() -> None:
             classes=['reference_system'],
             table_columns=['name', 'description'])
 
-        g.openatlas_cursor.execute(
+        cursor = get_openatlas_cursor()
+        cursor.execute(
             '''
             SELECT entity_id, resolver_url, website_url
             FROM web.reference_system''')
-        db_rows = g.openatlas_cursor.fetchall()
+        db_rows = cursor.fetchall()
         url_lookup = {
             str(r['entity_id']): {
                 'resolver_url': r['resolver_url'],
@@ -238,6 +242,8 @@ def admin(tab: Optional[str] = None, entry: Optional[str] = None) -> str:
         active_main_sidebar_id=active_main_sidebar_id,
         licenses=admin_instance.licenses,
         all_logos=admin_instance.logos_with_ids,
+        logos_by_id={
+            logo['id']: logo for logo in admin_instance.logos_with_ids},
         all_team=admin_instance.teams_with_ids,
         all_assets=admin_instance.assets_with_ids,
         all_publications=get_publications(),
@@ -501,15 +507,26 @@ def delete_available_color() -> Response:
     return _redirect_to_admin_tab('sidebar-colors')
 
 
+_MANDATORY_MENU_ITEMS = frozenset({'start_page', 'legal_notice'})
+_VALID_PAGE_TYPES = frozenset({'default', 'individual'})
+
+
 @app.route('/admin/update_menu_management', methods=['POST'])
 @login_required
 def update_menu_management() -> Response:
     check_manager_user()
     menu_data = {}
     for item_key in g.settings.menu_management.keys():
+        show = (
+            True if item_key in _MANDATORY_MENU_ITEMS
+            else request.form.get(f'show_{item_key}') == 'on')
+        raw_page_type = request.form.get(f'page_type_{item_key}', 'default')
+        page_type = (
+            raw_page_type if raw_page_type in _VALID_PAGE_TYPES
+            else 'default')
         menu_data[item_key] = {
-            'show': request.form.get(f'show_{item_key}') == 'on',
-            'page_type': request.form.get(f'page_type_{item_key}', 'default')}
+            'show': show,
+            'page_type': page_type}
 
     g.settings.menu_management = menu_data
     try:
@@ -695,27 +712,61 @@ def delete_license(license_id: int) -> Response:
     return _redirect_to_admin_tab('sidebar-licenses')
 
 
+class _TempFileStream:
+    """Stream a temporary file in chunks and delete it on close."""
+
+    def __init__(self, filepath: str, chunk_size: int = 65536) -> None:
+        self._filepath = filepath
+        self._chunk_size = chunk_size
+        # pylint: disable=consider-using-with
+        self._handle: Optional[Any] = open(filepath, 'rb')
+
+    def __iter__(self) -> Iterator[bytes]:
+        return self
+
+    def __next__(self) -> bytes:
+        if self._handle is None:
+            raise StopIteration
+        chunk = self._handle.read(self._chunk_size)
+        if not chunk:
+            self.close()
+            raise StopIteration
+        return chunk
+
+    def close(self) -> None:
+        if self._handle is not None:
+            try:
+                self._handle.close()
+            finally:
+                self._handle = None
+        if os.path.exists(self._filepath):
+            try:
+                os.remove(self._filepath)
+            except OSError:
+                pass
+
+    def __del__(self) -> None:
+        self.close()
+
+
 @app.route('/admin/backup_db')
 @login_required
 def backup_db() -> Response:
     check_admin_user()
     try:
         filepath, download_name = create_db_backup(current_app.config)
-        response = send_file(
-            filepath,
-            as_attachment=True,
-            download_name=download_name,
-            mimetype='application/octet-stream')
-
-        @response.call_on_close
-        def _cleanup_backup() -> None:
-            if os.path.exists(filepath):
-                try:
-                    os.remove(filepath)
-                except OSError:
-                    pass
-
-        return response
+        safe_name = secure_filename(download_name) or 'backup.dump'
+        return Response(
+            _TempFileStream(filepath),
+            mimetype='application/octet-stream',
+            headers={
+                'Content-Disposition':
+                f'attachment; filename="{safe_name}"'})
+    except subprocess.TimeoutExpired:
+        app.logger.error("Database backup timed out.")
+        flash(
+            _('Database backup timed out. Check logs for details.'),
+            'danger')
     except subprocess.CalledProcessError as exc:
         app.logger.error("Database backup failed: %s", exc.stderr)
         flash(_('Database backup failed. Check logs for details.'), 'danger')
@@ -743,9 +794,15 @@ def restore_db() -> Response:
 
     try:
         restore_db_backup(file, current_app.config)
+        cache.clear()
         flash(_('Database restored successfully.'), 'success')
     except ValueError:
         flash(_('Invalid dump file. Please upload a .dump backup.'), 'danger')
+    except subprocess.TimeoutExpired:
+        app.logger.error("Database restore timed out.")
+        flash(
+            _('Database restore timed out. Check logs for details.'),
+            'danger')
     except subprocess.CalledProcessError as exc:
         app.logger.error("Database restore failed: %s", exc.stderr)
         flash(_('Database restore failed. Check logs for details.'), 'danger')
@@ -799,7 +856,7 @@ def add_link() -> Response:
 
 def _extract_fields_from_request(
         fields: list[dict[str, Any]]) -> dict[str, Any]:
-    """Extract fields from request.form dynamically based on config."""
+    """Extract and validate fields from request.form based on config."""
     data: dict[str, Any] = {}
     for field in fields:
         key = field['key']
@@ -813,6 +870,12 @@ def _extract_fields_from_request(
         elif field.get('type') == 'select':
             raw_val = request.form.get(key, '')
             data[key] = int(raw_val) if raw_val.isdigit() else None
+        elif field.get('type') == 'url':
+            url_val = request.form.get(key, '').strip()
+            if url_val and not is_valid_http_url(url_val):
+                raise ValueError(
+                    _('Website URL must use http:// or https://.'))
+            data[key] = url_val
         else:
             data[key] = request.form.get(key, '')
     return data
@@ -824,17 +887,22 @@ def add_entry() -> Response:
     """Save a new config entity dynamically from category fields."""
     check_manager_user()
     category = request.form.get('category', '')
+    if category not in g.config_classes_map:
+        flash(_('Invalid category.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-projects-content')
+
     current_tab = f'nav-{category}'
     fields_for_category = g.admin_fields.get(current_tab, [])
 
     form_data: dict[str, Any] = {'category': category}
-    form_data.update(_extract_fields_from_request(fields_for_category))
-
-    redirect_base = url_for('admin') + current_tab
     try:
+        form_data.update(_extract_fields_from_request(fields_for_category))
         new_id = Admin.add_entry(form_data)
         flash(_('Entry added successfully!'), 'success')
-        return redirect(f"{redirect_base}/{current_tab}{new_id}")
+        return redirect(
+            url_for('admin', tab=current_tab, entry=f'{current_tab}{new_id}'))
+    except ValueError as exc:
+        flash(str(exc), 'danger')
     except Admin.TooManyMainProjects:
         flash(
             _('Error adding entry %(name)s: Only one main project allowed',
@@ -843,7 +911,7 @@ def add_entry() -> Response:
     except Exception as exc:
         app.logger.error("Failed to add entry: %s", exc)
         flash(_('Error adding entry.'), 'danger')
-    return redirect(redirect_base)
+    return redirect(url_for('admin', tab=current_tab))
 
 
 @app.route('/admin/delete_entry/<int:id_>/<tab>', methods=['POST'])
@@ -882,12 +950,13 @@ def edit_entry() -> Response:
 
     fields_for_category = g.admin_fields.get(current_tab, [])
     form_data: dict[str, Any] = {'config_id': config_id}
-    form_data.update(_extract_fields_from_request(fields_for_category))
-
-    name = form_data.get('name', '')
     try:
+        form_data.update(_extract_fields_from_request(fields_for_category))
+        name = form_data.get('name', '')
         Admin.edit_entry(form_data)
         flash(_('"%(name)s" updated successfully', name=name), 'success')
+    except ValueError as exc:
+        flash(str(exc), 'danger')
     except Exception as exc:
         app.logger.error("Entry update failed: %s", exc)
         flash(_('Error updating entry.'), 'danger')
@@ -985,11 +1054,24 @@ def delete_map(map_id: int) -> Response:
 @login_required
 def choose_index_background() -> Response:
     check_manager_user()
+    img_map = request.form.get('imgmap', '').strip()
+    if img_map not in {'map', 'image'}:
+        flash(_('Invalid background type selection.'), 'danger')
+        return _redirect_to_admin_tab('sidebar-index-page-options')
+
+    default_img = request.form.get('default_img', '').strip()
+    if default_img:
+        parsed_img = urlparse(default_img)
+        if ('..' in default_img or '\\' in default_img
+                or default_img.startswith('//') or bool(parsed_img.scheme)):
+            flash(_('Invalid background image selection.'), 'danger')
+            return _redirect_to_admin_tab('sidebar-index-page-options')
+
     map_sel = request.form.get('mapselection', '').strip()
     if map_sel.isdigit():
         g.settings.index_map = int(map_sel)
-    g.settings.index_img = request.form.get('default_img', '')
-    g.settings.img_map = request.form.get('imgmap', '')
+    g.settings.index_img = default_img
+    g.settings.img_map = img_map
     g.settings.greyscale = request.form.get('greyscale') == 'on'
     try:
         g.settings.save_to_db()
@@ -1032,8 +1114,12 @@ def update_class_visibility() -> Response:
             'danger')
         return _redirect_to_admin_tab('sidebar-visibility-settings')
 
-    g.settings.save_to_db()
-    flash(_('Class visibility updated successfully.'), 'success')
+    try:
+        g.settings.save_to_db()
+        flash(_('Class visibility updated successfully.'), 'success')
+    except Exception as exc:
+        app.logger.error("Failed to update class visibility: %s", exc)
+        flash(_('Error updating class visibility settings.'), 'danger')
     return _redirect_to_admin_tab('sidebar-visibility-settings')
 
 
@@ -1086,8 +1172,12 @@ def update_general_settings() -> Response:
     g.settings.language_selector = bool(form.languageSelection.data)
     g.settings.selected_languages = form.selectedLanguages.data or ['en']
     g.settings.preferred_language = form.preferredLanguage.data or 'en'
-    g.settings.save_to_db()
-    flash(_('General settings updated successfully'), 'info')
+    try:
+        g.settings.save_to_db()
+        flash(_('General settings updated successfully'), 'info')
+    except Exception as exc:
+        app.logger.error("Failed to update general settings: %s", exc)
+        flash(_('Error updating general settings.'), 'danger')
     return _redirect_to_admin_tab('sidebar-general-settings-group')
 
 
@@ -1173,6 +1263,31 @@ def trigger_cache_warmup(mode: str = 'warm') -> None:
         flash(_('Could not start entity cache warm-up.'), 'danger')
 
 
+def _warm_system_api_cache(
+        case_study_ids: list[int],
+        api_headers: dict[str, str]) -> None:
+    """Warm core OpenAtlas API caches outside or during test requests."""
+    with app.app_context():
+        g.api_headers = api_headers
+        for fn in (
+                ApiAccess.get_type_tree,
+                ApiAccess.get_case_studies,
+                ApiAccess.get_files_of_entities,
+                ApiAccess.get_map_overlays,
+                ApiAccess.get_entities_count_by_case_studies):
+            try:
+                fn()
+            except Exception as exc:
+                app.logger.warning('API warmup failed for %s: %s', fn, exc)
+        for case_study in case_study_ids:
+            try:
+                ApiAccess.get_entities_count_by_case_studies(case_study)
+            except Exception as exc:
+                app.logger.warning(
+                    'Case study count warmup failed for %s: %s',
+                    case_study, exc)
+
+
 @app.route('/admin/refresh-system-cache', methods=['POST'])
 @login_required
 def refresh_system_cache() -> Response:
@@ -1183,14 +1298,17 @@ def refresh_system_cache() -> Response:
     cache.delete_memoized(ApiAccess.get_files_of_entities)
     cache.delete_memoized(ApiAccess.get_map_overlays)
     cache.delete_memoized(ApiAccess.get_system_class_count)
+    cache.delete_memoized(ApiAccess.get_entities_count_by_case_studies)
 
-    ApiAccess.get_type_tree()
-    ApiAccess.get_case_studies()
-    ApiAccess.get_files_of_entities()
-    ApiAccess.get_map_overlays()
-    ApiAccess.get_entities_count_by_case_studies()
-    for case_study in g.case_study_ids:
-        ApiAccess.get_entities_count_by_case_studies(case_study)
+    case_study_ids = list(getattr(g, 'case_study_ids', []))
+    api_headers = dict(getattr(g, 'api_headers', {}))
+    if current_app.config.get('TESTING'):
+        _warm_system_api_cache(case_study_ids, api_headers)
+    else:
+        threading.Thread(
+            target=_warm_system_api_cache,
+            args=(case_study_ids, api_headers),
+            daemon=True).start()
 
     flash(_('system cache refreshed'), 'success')
     try:
@@ -1231,6 +1349,34 @@ def uploaded_favicon() -> Response:
     return send_uploaded_file(app.root_path, '', 'favicon.ico')
 
 
+def _flash_form_errors(form: Any) -> None:
+    for field, errors in form.errors.items():
+        for error in errors:
+            flash(f"{getattr(form, field).label.text}: {error}", 'danger')
+
+
+def _validate_upload_target(
+        file: Any,
+        file_type: str,
+        upload_folder: str) -> tuple[Optional[str], Optional[str]]:
+    """Validate uploaded filename, SVG safety, and target path."""
+    if not file or not file.filename:
+        return None, None
+    filename = secure_filename(file.filename)
+    if not is_allowed_upload(filename, file_type):
+        return None, _('Invalid file extension.')
+    if filename.lower().endswith('.svg') and not is_safe_svg(file):
+        return None, _('Unsafe SVG content detected.')
+
+    upload_path = os.path.join(
+        app.root_path, '..', 'uploads', upload_folder)
+    os.makedirs(upload_path, exist_ok=True)
+    dest_path = os.path.join(upload_path, filename)
+    if os.path.exists(dest_path):
+        return None, _('A file with this name already exists.')
+    return dest_path, None
+
+
 @app.route('/admin/upload_file', methods=['POST'])
 @login_required
 def upload_file() -> Response:
@@ -1244,29 +1390,18 @@ def upload_file() -> Response:
 
     upload_folder, _static_folder, default_tab = FILE_TYPE_CONFIG[file_type]
     if not form.validate_on_submit():
-        for field, errors in form.errors.items():
-            for error in errors:
-                flash(f"{getattr(form, field).label.text}: {error}", 'danger')
+        _flash_form_errors(form)
         return _redirect_to_admin_tab(default_tab)
 
     file = form.file.data
-    if file and file.filename:
-        filename = secure_filename(file.filename)
-        if not is_allowed_upload(filename, file_type):
-            flash(_('Invalid file extension.'), 'danger')
-            return _redirect_to_admin_tab(default_tab)
-        if filename.lower().endswith('.svg') and not is_safe_svg(file):
-            flash(_('Unsafe SVG content detected.'), 'danger')
-            return _redirect_to_admin_tab(default_tab)
+    dest_path, error_msg = _validate_upload_target(
+        file, file_type, upload_folder)
+    if error_msg:
+        flash(error_msg, 'danger')
+        return _redirect_to_admin_tab(default_tab)
 
-        upload_path = os.path.join(
-            app.root_path, '..', 'uploads', upload_folder)
-        os.makedirs(upload_path, exist_ok=True)
-        dest_path = os.path.join(upload_path, filename)
-        if os.path.exists(dest_path):
-            flash(_('A file with this name already exists.'), 'danger')
-            return _redirect_to_admin_tab(default_tab)
-
+    if dest_path is not None and file and file.filename:
+        filename = os.path.basename(dest_path)
         file.save(dest_path)
         try:
             add_file_to_db(filename, file_type, is_default=False)
@@ -1286,6 +1421,40 @@ def upload_file() -> Response:
     return _redirect_to_admin_tab(default_tab)
 
 
+def _validate_rename_paths(
+        safe_old: str,
+        safe_new: str,
+        file_type: str,
+        upload_folder: str,
+        static_sub: str) -> tuple[Optional[tuple[str, str]], Optional[str]]:
+    """Validate source and destination paths for file renaming."""
+    error: Optional[str] = None
+    static_path = os.path.join(app.static_folder or '', static_sub)
+    uploads_path = os.path.join(app.root_path, '..', 'uploads', upload_folder)
+    old_filepath = os.path.join(uploads_path, safe_old)
+    new_filepath = os.path.join(uploads_path, safe_new)
+
+    if not safe_old or not safe_new or not is_allowed_upload(
+            safe_new, file_type):
+        error = _('Invalid filename or extension.')
+    elif (os.path.splitext(safe_old)[1].lower()
+            != os.path.splitext(safe_new)[1].lower()):
+        error = _('Cannot change file extension when renaming.')
+    elif os.path.exists(os.path.join(static_path, safe_old)):
+        error = _('Cannot rename default files.')
+    elif not os.path.exists(old_filepath):
+        error = _('Original file not found.')
+    elif safe_new.lower().endswith('.svg') and not is_safe_svg_file(
+            old_filepath):
+        error = _('Unsafe SVG content detected.')
+    elif os.path.exists(new_filepath):
+        error = _('A file with the new name already exists.')
+
+    if error is not None:
+        return None, error
+    return (old_filepath, new_filepath), None
+
+
 @app.route('/admin/rename_file', methods=['POST'])
 @login_required
 def rename_file() -> Response:
@@ -1299,35 +1468,18 @@ def rename_file() -> Response:
 
     upload_folder, static_sub, default_tab = FILE_TYPE_CONFIG[file_type]
     if not form.validate_on_submit():
-        for field, errors in form.errors.items():
-            for error in errors:
-                flash(f"{getattr(form, field).label.text}: {error}", 'danger')
+        _flash_form_errors(form)
         return _redirect_to_admin_tab(default_tab)
 
     safe_old = secure_filename(form.old_name.data or '')
     safe_new = secure_filename(form.new_name.data or '')
-    if not safe_old or not safe_new or not is_allowed_upload(
-            safe_new, file_type):
-        flash(_('Invalid filename or extension.'), 'danger')
+    paths, error_msg = _validate_rename_paths(
+        safe_old, safe_new, file_type, upload_folder, static_sub)
+    if error_msg or paths is None:
+        flash(error_msg or _('Invalid filename or extension.'), 'danger')
         return _redirect_to_admin_tab(default_tab)
 
-    static_path = os.path.join(app.static_folder or '', static_sub)
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', upload_folder)
-
-    if os.path.exists(os.path.join(static_path, safe_old)):
-        flash(_('Cannot rename default files.'), 'danger')
-        return _redirect_to_admin_tab(default_tab)
-
-    old_filepath = os.path.join(uploads_path, safe_old)
-    if not os.path.exists(old_filepath):
-        flash(_('Original file not found.'), 'danger')
-        return _redirect_to_admin_tab(default_tab)
-
-    new_filepath = os.path.join(uploads_path, safe_new)
-    if os.path.exists(new_filepath):
-        flash(_('A file with the new name already exists.'), 'danger')
-        return _redirect_to_admin_tab(default_tab)
-
+    old_filepath, new_filepath = paths
     try:
         os.rename(old_filepath, new_filepath)
         try:
@@ -1450,11 +1602,14 @@ def add_pub() -> Response:
         flash(str(exc), 'danger')
         return _redirect_to_admin_tab('sidebar-about-publications')
 
-    with transaction():
-        pub_id = add_publication(data)
-        link_publication_to_entities(pub_id, entity_ids)
-
-    flash(_('Publication added successfully.'), 'success')
+    try:
+        with transaction():
+            pub_id = add_publication(data)
+            link_publication_to_entities(pub_id, entity_ids)
+        flash(_('Publication added successfully.'), 'success')
+    except Exception as exc:
+        app.logger.error("Failed to add publication: %s", exc)
+        flash(_('Error adding publication.'), 'danger')
     return _redirect_to_admin_tab('sidebar-about-publications')
 
 
@@ -1474,11 +1629,14 @@ def edit_pub() -> Response:
         flash(_('Invalid publication input.'), 'danger')
         return _redirect_to_admin_tab('sidebar-about-publications')
 
-    with transaction():
-        update_publication(pub_id, data)
-        link_publication_to_entities(pub_id, entity_ids)
-
-    flash(_('Publication updated successfully.'), 'success')
+    try:
+        with transaction():
+            update_publication(pub_id, data)
+            link_publication_to_entities(pub_id, entity_ids)
+        flash(_('Publication updated successfully.'), 'success')
+    except Exception as exc:
+        app.logger.error("Failed to update publication %s: %s", pub_id, exc)
+        flash(_('Error updating publication.'), 'danger')
     return _redirect_to_admin_tab('sidebar-about-publications')
 
 
@@ -1486,8 +1644,12 @@ def edit_pub() -> Response:
 @login_required
 def delete_pub(pub_id: int) -> Response:
     check_manager_user()
-    delete_publication(pub_id)
-    flash(_('Publication deleted successfully.'), 'success')
+    try:
+        delete_publication(pub_id)
+        flash(_('Publication deleted successfully.'), 'success')
+    except Exception as exc:
+        app.logger.error("Failed to delete publication %s: %s", pub_id, exc)
+        flash(_('Error deleting publication.'), 'danger')
     return _redirect_to_admin_tab('sidebar-about-publications')
 
 

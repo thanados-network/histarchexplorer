@@ -1,4 +1,5 @@
 import io
+import os
 from unittest.mock import MagicMock, patch
 
 from bcrypt import gensalt, hashpw
@@ -7,10 +8,15 @@ from flask.testing import FlaskClient
 import pytest
 import requests
 
+from histarchexplorer import cache, connect
+from histarchexplorer.api.util import get_icon_url
 from histarchexplorer.database.admin import (
     sanitize_richtext, update_file_license)
 from histarchexplorer.models.config import add_display
+from histarchexplorer.models.settings import Settings
 from histarchexplorer.models.user import User
+from histarchexplorer.services.admin_database import (
+    create_db_backup, restore_db_backup)
 from histarchexplorer.services.admin_files import is_safe_svg
 
 
@@ -263,3 +269,304 @@ def test_admin_page_survives_class_count_api_failure(
             side_effect=requests.RequestException('API down')):
         rv = authenticated_client.get('/admin/')
         assert rv.status_code == 200
+
+
+def test_publication_crud_and_reentrant_transaction(
+        authenticated_client: FlaskClient,
+        app_instance) -> None:
+    conn = connect(app_instance.config['DATABASE_NAME'])
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT e.id FROM tng.entities e "
+                "JOIN tng.classes c ON e.class_id = c.id "
+                "WHERE c.name IN ('project', 'main-project') LIMIT 1")
+            row = cur.fetchone()
+            project_ids = [str(row[0])] if row else []
+
+        rv_add = authenticated_client.post('/admin/add_publication', data={
+            'title': 'Reentrant Audit Pub',
+            'authors': 'Audit Tester',
+            'year': '2026',
+            'publication_type': 'Article',
+            'url': 'https://example.org/pub',
+            'projects': project_ids}, follow_redirects=True)
+        assert rv_add.status_code == 200
+        assert b'Publication added successfully.' in rv_add.data
+
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM tng.publications WHERE title = %s",
+                ('Reentrant Audit Pub',))
+            pub_row = cur.fetchone()
+            assert pub_row is not None
+            pub_id = pub_row[0]
+
+        rv_edit = authenticated_client.post('/admin/edit_publication', data={
+            'id': str(pub_id),
+            'title': 'Updated Audit Pub',
+            'authors': 'Audit Tester 2',
+            'year': '2025',
+            'publication_type': 'Works',
+            'url': 'https://example.org/pub2',
+            'projects': project_ids}, follow_redirects=True)
+        assert rv_edit.status_code == 200
+        assert b'Publication updated successfully.' in rv_edit.data
+
+        rv_bad_fk = authenticated_client.post('/admin/add_publication', data={
+            'title': 'FK Fail Pub',
+            'file_id': '999999999'}, follow_redirects=True)
+        assert rv_bad_fk.status_code == 200
+        assert b'Error adding publication.' in rv_bad_fk.data
+
+        rv_del = authenticated_client.post(
+            f'/admin/delete_publication/{pub_id}', follow_redirects=True)
+        assert rv_del.status_code == 200
+        assert b'Publication deleted successfully.' in rv_del.data
+    finally:
+        conn.close()
+
+
+def test_rename_file_blocks_extension_change_and_unsafe_svg(
+        authenticated_client: FlaskClient,
+        tmp_path,
+        app_instance) -> None:
+    class _FakeFile:
+        def __init__(self, payload: bytes) -> None:
+            self.stream = io.BytesIO(payload)
+
+    extra_unsafe = [
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<style>@import url(https://evil.tld/x.css);</style></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<feImage href="https://evil.tld/img.png"/></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<animateTransform attributeName="transform"/></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<animateMotion path="M0,0 L10,10"/></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg"><mpath/></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<use href="https://evil.tld/x.svg#a"/></svg>',
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<rect style="fill:url(https://evil.tld/x)"/></svg>']
+    for bad in extra_unsafe:
+        assert is_safe_svg(_FakeFile(bad)) is False
+
+    clean_local_use = (
+        b'<svg xmlns="http://www.w3.org/2000/svg">'
+        b'<defs><circle id="dot" cx="5" cy="5" r="4"/></defs>'
+        b'<use href="#dot"/></svg>')
+    assert is_safe_svg(_FakeFile(clean_local_use)) is True
+
+    (tmp_path / 'app').mkdir()
+    payload = (
+        b'<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>')
+    with patch.object(app_instance, 'root_path', str(tmp_path / 'app')):
+        rv_up = authenticated_client.post(
+            '/admin/upload_file',
+            data={
+                'file': (io.BytesIO(payload), 'payload.txt'),
+                'file_type': 'asset'},
+            content_type='multipart/form-data',
+            follow_redirects=True)
+        assert rv_up.status_code == 200
+        rv_ren = authenticated_client.post('/admin/rename_file', data={
+            'old_name': 'payload.txt',
+            'new_name': 'payload.svg',
+            'file_type': 'asset'}, follow_redirects=True)
+        assert rv_ren.status_code == 200
+        assert b'Cannot change file extension when renaming.' in rv_ren.data
+        assert (tmp_path / 'uploads' / 'assets' / 'payload.txt').exists()
+        assert not (tmp_path / 'uploads' / 'assets' / 'payload.svg').exists()
+        authenticated_client.post('/admin/delete_file', data={
+            'filename': 'payload.txt',
+            'file_type': 'asset'}, follow_redirects=True)
+
+
+def _prepare_upload_tree(tmp_path) -> None:
+    (tmp_path / 'app').mkdir()
+    for folder, fname, content in [
+            ('logos', 'test.svg', '<svg/>'),
+            ('assets', 'x.txt', 'secret asset'),
+            ('team', 'x.png', 'png'),
+            ('icons', 'x.svg', '<svg/>')]:
+        target_dir = tmp_path / 'uploads' / folder
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / fname).write_text(content, encoding='utf-8')
+
+
+def test_access_restriction_blocks_anonymous_protected_uploads(
+        client: FlaskClient,
+        tmp_path,
+        app_instance) -> None:
+    _prepare_upload_tree(tmp_path)
+    restricted = Settings(access_restriction=True)
+    with patch.object(app_instance, 'root_path', str(tmp_path / 'app')), \
+            patch(
+                'histarchexplorer.Settings.load_from_db',
+                return_value=restricted):
+        for protected in [
+                '/uploads/assets/x.txt',
+                '/uploads/team/x.png',
+                '/uploads/icons/x.svg']:
+            rv_anon = client.get(protected, follow_redirects=False)
+            assert rv_anon.status_code == 302
+            assert '/login' in rv_anon.location
+            rv_anon.close()
+
+        rv_logo = client.get('/uploads/logos/test.svg')
+        assert rv_logo.status_code == 200
+        rv_logo.close()
+
+    with app_instance.test_request_context():
+        icon_url = get_icon_url('../../etc/passwd')
+        assert '..' not in icon_url
+
+
+def test_access_restriction_allows_authenticated_protected_uploads(
+        authenticated_client: FlaskClient,
+        tmp_path,
+        app_instance) -> None:
+    _prepare_upload_tree(tmp_path)
+    restricted = Settings(access_restriction=True)
+    with patch.object(app_instance, 'root_path', str(tmp_path / 'app')), \
+            patch(
+                'histarchexplorer.Settings.load_from_db',
+                return_value=restricted):
+        rv_asset = authenticated_client.get('/uploads/assets/x.txt')
+        assert rv_asset.status_code == 200
+        rv_asset.close()
+
+
+def test_admin_database_uses_pgpassfile_and_timeout(tmp_path) -> None:
+    cfg = {
+        'DATABASE_HOST': 'localhost',
+        'DATABASE_PORT': 5432,
+        'DATABASE_NAME': 'tng',
+        'DATABASE_USER': 'openatlas',
+        'DATABASE_PASS': 's3cr:et\\pass'}
+    captured: list[dict] = []
+
+    def _fake_run(_cmd, **kwargs):
+        passfile = kwargs['env']['PGPASSFILE']
+        with open(passfile, encoding='utf-8') as handle:
+            content = handle.read()
+        captured.append({
+            'env': dict(kwargs['env']),
+            'timeout': kwargs.get('timeout'),
+            'pgpass_exists': os.path.exists(passfile),
+            'pgpass_mode': os.stat(passfile).st_mode & 0o777,
+            'pgpass_content': content})
+        return MagicMock(returncode=0)
+
+    with patch('subprocess.run', side_effect=_fake_run):
+        backup_path, _name = create_db_backup(cfg)
+        if os.path.exists(backup_path):
+            os.remove(backup_path)
+        restore_db_backup(
+            MagicMock(
+                filename='b.dump',
+                stream=io.BytesIO(b'PGDMP\x01\x00')),
+            cfg)
+
+    assert len(captured) == 2
+    for call in captured:
+        assert 'PGPASSWORD' not in call['env']
+        assert call['timeout'] == 120
+        assert call['pgpass_exists'] is True
+        assert call['pgpass_mode'] == 0o600
+        assert 's3cr\\:et\\\\pass' in call['pgpass_content']
+        assert not os.path.exists(call['env']['PGPASSFILE'])
+
+
+def test_entry_map_and_background_validation(
+        authenticated_client: FlaskClient) -> None:
+    rv_bad_url = authenticated_client.post('/admin/add_entry', data={
+        'category': 'projects',
+        'acronym': 'BAD',
+        'name_en': 'Bad',
+        'website': 'javascript:alert(1)'}, follow_redirects=True)
+    assert rv_bad_url.status_code == 200
+    assert b'Website URL must use http:// or https://' in rv_bad_url.data
+
+    rv_bad_cat = authenticated_client.post('/admin/add_entry', data={
+        'category': '../../evil',
+        'name_en': 'X'}, follow_redirects=False)
+    assert rv_bad_cat.status_code == 302
+    assert 'evil' not in rv_bad_cat.location
+
+    rv_bad_map = authenticated_client.post('/admin/add_map', data={
+        'name': 'BadMap',
+        'displayname': 'Bad Map',
+        'description': 'javascript:alert(1)'}, follow_redirects=True)
+    assert b'URI must use http:// or https://' in rv_bad_map.data
+
+    rv_bad_bg = authenticated_client.post(
+        '/admin/choose_index_background',
+        data={'imgmap': 'invalid'},
+        follow_redirects=True)
+    assert b'Invalid background type selection.' in rv_bad_bg.data
+
+    rv_bad_img = authenticated_client.post(
+        '/admin/choose_index_background',
+        data={'imgmap': 'image', 'default_img': 'javascript:alert(1)'},
+        follow_redirects=True)
+    assert b'Invalid background image selection.' in rv_bad_img.data
+
+
+def test_login_rate_limit(client: FlaskClient) -> None:
+    test_user = 'ratelimit_audit_user'
+    try:
+        with patch(
+                'histarchexplorer.models.user.User.get_by_username',
+                return_value=None):
+            for _i in range(10):
+                rv = client.post('/login', data={
+                    'username': test_user, 'password': 'wrong'})
+                assert rv.status_code == 200
+            rv_blocked = client.post('/login', data={
+                'username': test_user, 'password': 'wrong'})
+            assert rv_blocked.status_code == 429
+            assert b'Too many failed login attempts.' in rv_blocked.data
+    finally:
+        for ip in ('127.0.0.1', 'localhost', 'unknown'):
+            cache.delete(f'login_failures:{ip}:{test_user}')
+
+
+def _fetch_raw_settings(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT key, value FROM tng.system_settings")
+        return {r[0]: r[1] for r in cur.fetchall()}
+
+
+def test_menu_management_preserves_mandatory_items(
+        authenticated_client: FlaskClient,
+        app_instance) -> None:
+    rv = authenticated_client.post('/admin/update_menu_management', data={
+        'page_type_start_page': 'individual',
+        'show_about': 'on',
+        'page_type_about': 'invalid'}, follow_redirects=True)
+    assert rv.status_code == 200
+
+    conn = connect(app_instance.config['DATABASE_NAME'])
+    try:
+        menu = _fetch_raw_settings(conn)['menu_management']
+        assert menu['start_page']['show'] is True
+        assert menu['start_page']['page_type'] == 'individual'
+        assert menu['legal_notice']['show'] is True
+        assert menu['about']['page_type'] == 'default'
+    finally:
+        conn.close()
+
+
+def test_restore_db_clears_cache(authenticated_client: FlaskClient) -> None:
+    data = {'sql_file': (io.BytesIO(b'PGDMP\x01\x00test'), 'backup.dump')}
+    with patch('subprocess.run'), \
+            patch('histarchexplorer.views.admin.cache.clear') as mock_clear:
+        rv = authenticated_client.post(
+            '/admin/restore_db',
+            data=data,
+            content_type='multipart/form-data',
+            follow_redirects=True)
+        assert rv.status_code == 200
+        mock_clear.assert_called_once()

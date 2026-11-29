@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import re
@@ -48,7 +49,8 @@ def validate_vocabulary_filters(
     normalized = []
     for ids in (include, exclude):
         if not isinstance(ids, list) or any(
-                type(entity_id) is not int or entity_id <= 0
+                not isinstance(entity_id, int) or isinstance(entity_id, bool)
+                or entity_id <= 0
                 for entity_id in ids):
             raise ValueError(
                 'Vocabulary filters require positive integer IDs.')
@@ -199,7 +201,7 @@ class Settings(BaseModel):
     @classmethod
     def normalize_vocabulary_menu(
             cls, menu: dict[str, Any]) -> dict[str, Any]:
-        """Preserve vocabulary visibility and supported page types."""
+        """Preserve mandatory/vocabulary visibility and valid page types."""
         menu = menu.copy()
         vocabulary = menu.get('vocabulary', {})
         vocabulary = vocabulary.copy() if isinstance(vocabulary, dict) else {}
@@ -207,6 +209,15 @@ class Settings(BaseModel):
         if vocabulary.get('page_type') not in ('default', 'individual'):
             vocabulary['page_type'] = 'default'
         menu['vocabulary'] = vocabulary
+        for mandatory in ('start_page', 'legal_notice'):
+            if mandatory in menu:
+                entry = (
+                    menu[mandatory].copy()
+                    if isinstance(menu[mandatory], dict) else {})
+                entry['show'] = True
+                if entry.get('page_type') not in ('default', 'individual'):
+                    entry['page_type'] = 'default'
+                menu[mandatory] = entry
         return menu
 
     @classmethod
@@ -221,10 +232,12 @@ class Settings(BaseModel):
         if not _SETTINGS_TABLE_ENSURED:
             create_settings_table()
             _SETTINGS_TABLE_ENSURED = True
-        default_settings = cls().model_dump()
+        default_settings = copy.deepcopy(_DEFAULT_SETTINGS_TEMPLATE)
         try:
             raw_rows = get_settings()
-        except psycopg2.errors.UndefinedTable:
+        except psycopg2.ProgrammingError as exc:
+            if getattr(exc, 'pgcode', None) != '42P01':
+                raise
             create_settings_table()
             raw_rows = get_settings()
         db_settings_raw = {row['key']: row['value'] for row in raw_rows}
@@ -300,6 +313,12 @@ class Settings(BaseModel):
             'greyscale': self.greyscale}
 
 
+_FIELD_TYPE_ADAPTERS: dict[str, TypeAdapter[Any]] = {
+    name: TypeAdapter(field.annotation)
+    for name, field in Settings.model_fields.items()}
+_DEFAULT_SETTINGS_TEMPLATE: dict[str, Any] = Settings().model_dump()
+
+
 def _validate_and_sanitize_settings(
         data: Dict[str, Any]) -> Dict[str, Any]:
     """Validate and clean settings dictionary against settings schema.
@@ -339,7 +358,9 @@ def _validate_and_sanitize_settings(
             v = [v]
 
         try:
-            adapter: TypeAdapter[Any] = TypeAdapter(field.annotation)
+            adapter = _FIELD_TYPE_ADAPTERS.get(name)
+            if adapter is None:
+                adapter = TypeAdapter(field.annotation)
             validated_val = adapter.validate_python(v)
             sanitized[name] = validated_val
         except Exception:

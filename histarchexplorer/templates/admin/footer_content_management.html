@@ -6,11 +6,12 @@
       <div id="sortable-logos" class="d-flex flex-wrap gap-3"
            data-selected-logos='{{ selected_footer_logos | tojson }}'>
         {% for logo_id in selected_footer_logos %}
-          {% set logo = all_logos | selectattr('id', 'equalto', logo_id) | first %}
+          {% set logo = logos_by_id.get(logo_id) %}
           {% if logo %}
             <div class="card" data-id="{{ logo.id }}" style="width: 120px;">
               <div class="card-header text-center fw-bold">#<span class="position">{{ loop.index }}</span></div>
-              <img src="{{ get_logo_url(logo.filename) }}" class="card-img-top p-2" alt="{{ logo.filename }}" style="object-fit: contain; height: 80px;">
+              <img src="{{ get_logo_url(logo.filename) }}" class="card-img-top p-2"
+                   alt="{{ logo.filename }}" style="object-fit: contain; height: 80px;">
             </div>
           {% endif %}
         {% endfor %}
@@ -26,15 +27,18 @@
       {% if all_logos %}
         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
           {% for logo in all_logos %}
+            {% set logo_url = get_logo_url(logo.filename) %}
             <div class="col">
               <div class="card h-100">
-                <img src="{{ get_logo_url(logo.filename) }}" class="card-img-top p-3" alt="{{ logo.filename }}" style="object-fit: contain; height: 150px;">
+                <img src="{{ logo_url }}" class="card-img-top p-3" alt="{{ logo.filename }}"
+                     style="object-fit: contain; height: 150px;">
                 <div class="card-body">
                   <p class="card-text small text-muted" style="word-break: break-all;">{{ logo.filename }}</p>
                   <div class="form-check">
-                    <input class="form-check-input logo-checkbox" type="checkbox" name="footer_logos" value="{{ logo.id }}" id="checkbox-{{ logo.id }}"
+                    <input class="form-check-input logo-checkbox" type="checkbox" name="footer_logos"
+                           value="{{ logo.id }}" id="checkbox-{{ logo.id }}"
                            data-filename="{{ logo.filename }}"
-                           data-url="{{ get_logo_url(logo.filename) }}"
+                           data-url="{{ logo_url }}"
                            {% if logo.id in selected_footer_logos %}checked{% endif %}>
                     <label class="form-check-label" for="checkbox-{{ logo.id }}">
                       {{ _('Add to Footer') }}

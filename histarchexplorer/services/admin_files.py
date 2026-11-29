@@ -6,7 +6,7 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 
-from flask import send_from_directory
+from flask import current_app, send_from_directory, url_for
 from werkzeug import Response
 from werkzeug.utils import secure_filename
 
@@ -23,9 +23,14 @@ FILE_TYPE_CONFIG: dict[str, tuple[str, str, str]] = {
     'icon': ('icons', 'images/icons', 'sidebar-icon-management')}
 
 _DANGEROUS_SVG_TAGS = frozenset({
-    'script', 'foreignobject', 'iframe', 'object',
-    'embed', 'animate', 'set', 'handler', 'listener'})
+    'script', 'foreignobject', 'iframe', 'object', 'embed',
+    'animate', 'animatetransform', 'animatemotion', 'mpath',
+    'set', 'handler', 'listener', 'style', 'feimage',
+    'meta', 'link', 'base'})
 _DANGEROUS_URI_SCHEMES = ('javascript:', 'vbscript:', 'data:')
+_REF_SVG_TAGS = frozenset({'use', 'image'})
+_UNSAFE_CSS_RE = re.compile(
+    r'(url\s*\(|expression\s*\(|@import)', re.IGNORECASE)
 _HEX_COLOR_RE = re.compile(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$')
 
 
@@ -69,24 +74,27 @@ def _local_name(tag: str) -> str:
 
 def _has_unsafe_svg_element(root: ET.Element) -> bool:
     for elem in root.iter():
-        if _local_name(elem.tag) in _DANGEROUS_SVG_TAGS:
+        tag_name = _local_name(elem.tag)
+        if tag_name in _DANGEROUS_SVG_TAGS:
             return True
         for attr_name, attr_val in elem.attrib.items():
-            if _local_name(attr_name).startswith('on'):
+            local_attr = _local_name(attr_name)
+            if local_attr.startswith('on'):
                 return True
             cleaned = re.sub(r'[\x00-\x20]+', '', attr_val).lower()
             if cleaned.startswith(_DANGEROUS_URI_SCHEMES):
                 return True
+            if local_attr == 'style' and _UNSAFE_CSS_RE.search(attr_val):
+                return True
+            if (tag_name in _REF_SVG_TAGS
+                    and local_attr in {'href', 'src'}
+                    and cleaned and not cleaned.startswith('#')):
+                return True
     return False
 
 
-def is_safe_svg(file_storage: Any) -> bool:
+def is_safe_svg_bytes(content: bytes) -> bool:
     """Reject malformed SVGs or SVGs with active script/URI vectors."""
-    pos = file_storage.stream.tell()
-    content = file_storage.stream.read()
-    file_storage.stream.seek(pos)
-    if isinstance(content, str):
-        content = content.encode('utf-8', errors='ignore')
     lower = content.lower()
     if b'<!doctype' in lower or b'<!entity' in lower:
         return False
@@ -96,6 +104,66 @@ def is_safe_svg(file_storage: Any) -> bool:
         return False
     return (_local_name(root.tag) == 'svg'
             and not _has_unsafe_svg_element(root))
+
+
+def is_safe_svg(file_storage: Any) -> bool:
+    """Check whether an uploaded FileStorage SVG is free of active content."""
+    pos = file_storage.stream.tell()
+    content = file_storage.stream.read()
+    file_storage.stream.seek(pos)
+    if isinstance(content, str):
+        content = content.encode('utf-8', errors='ignore')
+    return is_safe_svg_bytes(content)
+
+
+def is_safe_svg_file(filepath: str) -> bool:
+    """Read an SVG file on disk and validate it with is_safe_svg_bytes."""
+    with open(filepath, 'rb') as handle:
+        return is_safe_svg_bytes(handle.read())
+
+
+def get_icon_url(filename: str) -> str:
+    """Return a sanitized upload or static URL for an icon filename."""
+    safe_name = secure_filename(filename or '')
+    uploads_path = os.path.join(
+        current_app.root_path, '..', 'uploads', 'icons')
+    entity_icon_path = os.path.join(
+        current_app.static_folder or '', 'images', 'entity_icons', safe_name)
+    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
+        return url_for('uploaded_icon', filename=safe_name)
+    if safe_name and os.path.exists(entity_icon_path):
+        return url_for('static', filename=f'images/entity_icons/{safe_name}')
+    return url_for('static', filename=f'images/icons/{safe_name}')
+
+
+def get_logo_url(filename: str) -> str:
+    """Return a sanitized upload or static URL for a logo filename."""
+    safe_name = secure_filename(filename or '')
+    uploads_path = os.path.join(
+        current_app.root_path, '..', 'uploads', 'logos')
+    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
+        return url_for('uploaded_logo', filename=safe_name)
+    return url_for('static', filename=f'images/logos/{safe_name}')
+
+
+def get_asset_url(filename: str) -> str:
+    """Return a sanitized upload or static URL for an asset filename."""
+    safe_name = secure_filename(filename or '')
+    uploads_path = os.path.join(
+        current_app.root_path, '..', 'uploads', 'assets')
+    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
+        return url_for('uploaded_asset', filename=safe_name)
+    return url_for('static', filename=f'assets/{safe_name}')
+
+
+def get_team_url(filename: str) -> str:
+    """Return a sanitized upload or static URL for a team image filename."""
+    safe_name = secure_filename(filename or '')
+    uploads_path = os.path.join(
+        current_app.root_path, '..', 'uploads', 'team')
+    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
+        return url_for('uploaded_team', filename=safe_name)
+    return url_for('static', filename=f'images/team/{safe_name}')
 
 
 def send_uploaded_file(

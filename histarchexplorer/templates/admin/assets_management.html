@@ -35,10 +35,12 @@
     {% if admin_instance.assets %}
       <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
         {% for filename in admin_instance.assets %}
+          {% set asset_url = get_asset_url(filename) %}
           <div class="col">
             <div class="card h-100">
               {% if filename.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.svg')) %}
-                <img src="{{ get_asset_url(filename) }}" class="card-img-top p-3" alt="{{ filename }}" style="object-fit: contain; height: 150px;">
+                <img src="{{ asset_url }}" class="card-img-top p-3" alt="{{ filename }}"
+                     style="object-fit: contain; height: 150px;">
               {% else %}
                 <div class="card-img-top p-3 d-flex align-items-center justify-content-center" style="height: 150px; background-color: #f8f9fa;">
                   <i class="bi bi-file-earmark" style="font-size: 4rem;"></i>
@@ -46,7 +48,7 @@
               {% endif %}
               <div class="card-body">
                 <p class="card-text small text-muted" style="word-break: break-all;">
-                  <a href="{{ get_asset_url(filename) }}" target="_blank" rel="noopener noreferrer">{{ filename }}</a>
+                  <a href="{{ asset_url }}" target="_blank" rel="noopener noreferrer">{{ filename }}</a>
                 </p>
               </div>
               <div class="card-footer bg-transparent border-top-0">

@@ -1,6 +1,6 @@
 from typing import Any
 
-from flask import g
+from histarchexplorer import get_openatlas_cursor
 
 SQL = """
     SELECT 
@@ -19,11 +19,14 @@ SQL = """
 
 
 def get_user_by_id(user_id: int) -> dict[str, Any]:
-    g.openatlas_cursor.execute(f'{SQL} WHERE u.id = %(id)s;', {'id': user_id})
-    return g.openatlas_cursor.fetchone()
+    cursor = get_openatlas_cursor()
+    cursor.execute(f'{SQL} WHERE u.id = %(id)s;', {'id': user_id})
+    return cursor.fetchone()
+
 
 def get_by_username(username: str) -> dict[str, Any]:
-    g.openatlas_cursor.execute(
+    cursor = get_openatlas_cursor()
+    cursor.execute(
         f'{SQL} WHERE LOWER(u.username) = LOWER(%(username)s);',
         {'username': username})
-    return g.openatlas_cursor.fetchone()
+    return cursor.fetchone()

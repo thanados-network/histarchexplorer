@@ -5,7 +5,7 @@ from flask import g
 from flask_babel import lazy_gettext as _l
 import requests
 
-from histarchexplorer import app, cache
+from histarchexplorer import app, cache, get_openatlas_cursor
 from histarchexplorer.api.api_access import ApiAccess
 
 CLASS_KPI_META: dict[str, dict[str, str]] = {
@@ -261,7 +261,8 @@ def get_landing_statistics(
     site_types: list[dict[str, Any]] = []
     artifact_types: list[dict[str, Any]] = []
 
-    if hasattr(g, 'openatlas_cursor') and g.openatlas_cursor is not None:
+    cursor = get_openatlas_cursor()
+    if cursor is not None:
         try:
             # 1. Chronologische Verteilung (300 - 1500 n. Chr.)
             chrono_sql = """
@@ -278,12 +279,12 @@ def get_landing_statistics(
                 GROUP BY century
                 ORDER BY century
             """
-            g.openatlas_cursor.execute(chrono_sql, (cs_tuple,))
+            cursor.execute(chrono_sql, (cs_tuple,))
             chronology = [
                 {'century': f"{row['century']} CE",
                  'year': row['century'],
                  'count': row['count']}
-                for row in g.openatlas_cursor.fetchall()]
+                for row in cursor.fetchall()]
 
             # 2. Fundplatztypen (Top 6 Standard-Typen)
             st_sql = """
@@ -311,10 +312,10 @@ def get_landing_statistics(
                 ORDER BY count DESC
                 LIMIT 6
             """
-            g.openatlas_cursor.execute(st_sql, (cs_tuple,))
+            cursor.execute(st_sql, (cs_tuple,))
             site_types = [
                 {'name': row['name'], 'count': row['count']}
-                for row in g.openatlas_cursor.fetchall()]
+                for row in cursor.fetchall()]
 
             # 3. Fundkategorien (Top 6 Standard-Typen)
             art_sql = """
@@ -342,10 +343,10 @@ def get_landing_statistics(
                 ORDER BY count DESC
                 LIMIT 6
             """
-            g.openatlas_cursor.execute(art_sql, (cs_tuple,))
+            cursor.execute(art_sql, (cs_tuple,))
             artifact_types = [
                 {'name': row['name'], 'count': row['count']}
-                for row in g.openatlas_cursor.fetchall()]
+                for row in cursor.fetchall()]
         except Exception:
             chronology = []
             site_types = []
@@ -577,9 +578,11 @@ def get_landing_sites_geojson(
         'type': 'FeatureCollection',
         'features': []}
 
-    if not hasattr(g, 'openatlas_cursor') or g.openatlas_cursor is None:
-        return empty_fc
     if not case_study_ids:
+        return empty_fc
+
+    cursor = get_openatlas_cursor()
+    if cursor is None:
         return empty_fc
 
     cs_tuple = _safe_case_study_tuple(case_study_ids)
@@ -630,8 +633,8 @@ def get_landing_sites_geojson(
               AND (g.geom_point IS NOT NULL OR g.geom_polygon IS NOT NULL)
             LIMIT %s
         """
-        g.openatlas_cursor.execute(query, (cs_tuple, limit))
-        rows = g.openatlas_cursor.fetchall()
+        cursor.execute(query, (cs_tuple, limit))
+        rows = cursor.fetchall()
 
         features = []
         for r in rows:

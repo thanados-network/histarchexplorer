@@ -1,11 +1,12 @@
 import html
-import os
 import re
 from datetime import datetime
 from typing import Any, Optional
 
-from flask import current_app, g, url_for
+from flask import g
 from flask_babel import gettext as _
+
+from histarchexplorer.services.admin_files import get_icon_url
 
 
 def split_date_string(date_str: Optional[str]) -> str:
@@ -71,18 +72,6 @@ def get_render_type(mime_type: str) -> str:
         case _:
             render_type = 'unknown'
     return render_type
-
-
-def get_icon_url(filename: str) -> str:
-    uploads_path = os.path.join(
-        current_app.root_path, '..', 'uploads', 'icons')
-    entity_icon_path = os.path.join(
-        current_app.static_folder or '', 'images', 'entity_icons', filename)
-    if os.path.exists(os.path.join(uploads_path, filename)):
-        return url_for('uploaded_icon', filename=filename)
-    if os.path.exists(entity_icon_path):
-        return url_for('static', filename=f'images/entity_icons/{filename}')
-    return url_for('static', filename=f'images/icons/{filename}')
 
 
 def get_divisions(

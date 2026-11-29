@@ -12,12 +12,14 @@ ALLOWED_SORT_TABLES = {'links', 'maps', 'entities', 'predefined_filters'}
 
 @contextmanager
 def transaction() -> Iterator[None]:
-    """Execute multi-statement database operations atomically."""
+    """Execute multi-statement database operations atomically (reentrant)."""
     db = getattr(g, 'db', None)
     if db is None or not isinstance(getattr(db, 'autocommit', None), bool):
         yield
         return
-    prev_autocommit = db.autocommit
+    if not db.autocommit:
+        yield
+        return
     db.autocommit = False
     try:
         yield
@@ -26,7 +28,7 @@ def transaction() -> Iterator[None]:
         db.rollback()
         raise
     finally:
-        db.autocommit = prev_autocommit
+        db.autocommit = True
 
 ALLOWED_HTML_TAGS = [
     'b', 'strong', 'i', 'em', 'u',

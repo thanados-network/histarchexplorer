@@ -803,6 +803,15 @@ function updatePreview(id) {
   }
 }
 
+function _makeEl(tag, className, attrs = {}) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  Object.entries(attrs).forEach(([key, val]) => {
+    if (val !== undefined && val !== null) el.setAttribute(key, String(val));
+  });
+  return el;
+}
+
 function addDivision() {
   const container = document.getElementById('type-divisions-container');
   const tpl = document.getElementById('type-division-icon-options');
@@ -812,76 +821,77 @@ function addDivision() {
   container.dataset.divisionCounter = String(index + 1);
   const ds = container.dataset;
 
-  const col = document.createElement('div');
-  col.className = 'col';
-  col.setAttribute('data-label', '');
-  col.setAttribute('data-division-index', String(index));
-  col.innerHTML = `
-    <div class="card h-100 shadow-sm border rounded">
-      <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
-        <div class="input-group input-group-sm w-75">
-          <span class="input-group-text bg-white"><i class="bi bi-tag-fill text-muted"></i></span>
-          <input type="text" class="form-control fw-bold"
-                 name="label_${index}" required placeholder="${ds.labelPlaceholder || ''}">
-        </div>
-        <button type="button" class="btn btn-outline-danger btn-sm"
-                onclick="removeDivision(this)">
-          <i class="bi bi-trash"></i>
-        </button>
-      </div>
-      <div class="card-body p-3">
-        <div class="row g-2 align-items-end mb-3">
-          <div class="col-md-5">
-            <label class="form-label text-muted small fw-bold mb-1">${ds.iconTypeLabel || ''}</label>
-            <select class="form-select form-select-sm"
-                    name="icon_type_${index}"
-                    id="icon_type_${index}"
-                    onchange="toggleIconType(${index})">
-              <option value="css">CSS Class</option>
-              <option value="img">SVG Icon</option>
-              <option value="" selected>None</option>
-            </select>
-          </div>
-          <div class="col-md-7">
-            <div id="css_container_${index}" class="d-none">
-              <label class="form-label text-muted small fw-bold mb-1">
-                ${ds.bootstrapIconLabel || ''}
-              </label>
-              <input type="text" class="form-control form-select-sm"
-                     id="css_input_${index}"
-                     name="icon_value_${index}"
-                     oninput="updatePreview(${index})"
-                     placeholder="e.g. bi-tags">
-            </div>
-            <div id="img_container_${index}" class="d-none">
-              <label class="form-label text-muted small fw-bold mb-1">
-                ${ds.svgIconLabel || ''}
-              </label>
-              <select class="form-select form-select-sm"
-                      id="img_select_${index}"
-                      name="icon_value_${index}"
-                      onchange="updatePreview(${index})">
-                ${tpl.innerHTML}
-              </select>
-            </div>
-          </div>
-        </div>
-        <div class="d-flex align-items-center gap-3 mb-3 p-2 bg-light rounded border"
-             style="min-height: 48px;">
-          <span class="text-muted small fw-bold">${ds.previewLabel || ''}</span>
-          <div id="preview_container_${index}"
-               class="d-flex align-items-center justify-content-center text-primary"
-               style="width: 32px; height: 32px;"></div>
-        </div>
-        <div class="mb-0">
-          <label class="form-label text-muted small fw-bold mb-1">
-            ${ds.typeIdsLabel || ''}
-          </label>
-          <input type="text" class="form-control form-select-sm"
-                 name="ids_${index}" placeholder="e.g. 101, 102">
-        </div>
-      </div>
-    </div>`;
+  const col = _makeEl('div', 'col', {'data-label': '', 'data-division-index': index});
+  const card = _makeEl('div', 'card h-100 shadow-sm border rounded');
+
+  const header = _makeEl('div', 'card-header bg-light d-flex justify-content-between align-items-center py-2');
+  const inputGroup = _makeEl('div', 'input-group input-group-sm w-75');
+  const tagSpan = _makeEl('span', 'input-group-text bg-white');
+  tagSpan.append(_makeEl('i', 'bi bi-tag-fill text-muted'));
+  const labelInput = _makeEl('input', 'form-control fw-bold', {
+    type: 'text', name: `label_${index}`, required: 'required', placeholder: ds.labelPlaceholder || ''});
+  inputGroup.append(tagSpan, labelInput);
+
+  const removeBtn = _makeEl('button', 'btn btn-outline-danger btn-sm', {type: 'button'});
+  removeBtn.append(_makeEl('i', 'bi bi-trash'));
+  removeBtn.addEventListener('click', () => removeDivision(removeBtn));
+  header.append(inputGroup, removeBtn);
+
+  const body = _makeEl('div', 'card-body p-3');
+  const row = _makeEl('div', 'row g-2 align-items-end mb-3');
+
+  const typeCol = _makeEl('div', 'col-md-5');
+  const typeLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
+  typeLabel.textContent = ds.iconTypeLabel || '';
+  const typeSelect = _makeEl('select', 'form-select form-select-sm', {
+    name: `icon_type_${index}`, id: `icon_type_${index}`});
+  [['css', 'CSS Class', false], ['img', 'SVG Icon', false], ['', 'None', true]].forEach(([val, txt, sel]) => {
+    const opt = _makeEl('option', '', {value: val});
+    opt.textContent = txt;
+    if (sel) opt.selected = true;
+    typeSelect.append(opt);
+  });
+  typeSelect.addEventListener('change', () => toggleIconType(index));
+  typeCol.append(typeLabel, typeSelect);
+
+  const valCol = _makeEl('div', 'col-md-7');
+  const cssWrap = _makeEl('div', 'd-none', {id: `css_container_${index}`});
+  const cssLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
+  cssLabel.textContent = ds.bootstrapIconLabel || '';
+  const cssInput = _makeEl('input', 'form-control form-select-sm', {
+    type: 'text', id: `css_input_${index}`, name: `icon_value_${index}`, placeholder: 'e.g. bi-tags'});
+  cssInput.addEventListener('input', () => updatePreview(index));
+  cssWrap.append(cssLabel, cssInput);
+
+  const imgWrap = _makeEl('div', 'd-none', {id: `img_container_${index}`});
+  const imgLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
+  imgLabel.textContent = ds.svgIconLabel || '';
+  const imgSelect = _makeEl('select', 'form-select form-select-sm', {
+    id: `img_select_${index}`, name: `icon_value_${index}`});
+  imgSelect.append(tpl.content.cloneNode(true));
+  imgSelect.addEventListener('change', () => updatePreview(index));
+  imgWrap.append(imgLabel, imgSelect);
+  valCol.append(cssWrap, imgWrap);
+  row.append(typeCol, valCol);
+
+  const previewRow = _makeEl('div', 'd-flex align-items-center gap-3 mb-3 p-2 bg-light rounded border', {
+    style: 'min-height: 48px;'});
+  const previewLabel = _makeEl('span', 'text-muted small fw-bold');
+  previewLabel.textContent = ds.previewLabel || '';
+  const previewBox = _makeEl('div', 'd-flex align-items-center justify-content-center text-primary', {
+    id: `preview_container_${index}`, style: 'width: 32px; height: 32px;'});
+  previewRow.append(previewLabel, previewBox);
+
+  const idsWrap = _makeEl('div', 'mb-0');
+  const idsLabel = _makeEl('label', 'form-label text-muted small fw-bold mb-1');
+  idsLabel.textContent = ds.typeIdsLabel || '';
+  const idsInput = _makeEl('input', 'form-control form-select-sm', {
+    type: 'text', name: `ids_${index}`, placeholder: 'e.g. 101, 102'});
+  idsWrap.append(idsLabel, idsInput);
+
+  body.append(row, previewRow, idsWrap);
+  card.append(header, body);
+  col.append(card);
   container.appendChild(col);
   toggleIconType(index);
 }
@@ -1078,8 +1088,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!doi || !doiStatus) return;
 
       const fetchingText = btnImportDoi.dataset.fetchingText || 'Fetching data...';
-      doiStatus.innerHTML =
-        `<span class="text-info"><i class="bi bi-hourglass-split"></i> ${fetchingText}</span>`;
+      const fetchingSpan = _makeEl('span', 'text-info');
+      fetchingSpan.append(_makeEl('i', 'bi bi-hourglass-split'), document.createTextNode(` ${fetchingText}`));
+      doiStatus.replaceChildren(fetchingSpan);
 
       const formData = new FormData();
       formData.append('doi', doi);

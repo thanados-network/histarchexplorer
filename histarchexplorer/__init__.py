@@ -16,7 +16,6 @@ from flask_wtf.csrf import CSRFProtect
 from psycopg2 import DatabaseError
 from psycopg2.extensions import connection
 from werkzeug import Response
-from werkzeug.utils import secure_filename
 
 from histarchexplorer.database.admin import (
     get_predefined_filters, synchronize_assets_with_db,
@@ -27,6 +26,8 @@ from histarchexplorer.models.config import (
     ConfigEntity, Link, Properties, get_config_classes)
 from histarchexplorer.models.search import SearchService
 from histarchexplorer.models.settings import Settings
+from histarchexplorer.services.admin_files import (
+    get_asset_url, get_icon_url, get_logo_url, get_team_url)
 
 _PLACEHOLDER_KEYS = {'', 'secretkey', 'CHANGE ME'}
 
@@ -95,20 +96,12 @@ cache = Cache(app)
 csrf = CSRFProtect(app)
 _INITIAL_SYNC_DONE = False
 
-# pylint: disable=cyclic-import, import-outside-toplevel, wrong-import-position
-from histarchexplorer.views import (
-    admin, login, views, about, entity, entities, search, media, publication,
-    outcome, vocabulary)
-from histarchexplorer.api.api_access import ApiAccess
-
-csrf.exempt(app.view_functions['search'])
-
-
 _DB_POOLS: dict[str, psycopg2.pool.ThreadedConnectionPool] = {}
 _POOL_LOCK = threading.Lock()
 _NO_DB_ENDPOINTS = frozenset({
-    'static', 'uploaded_logo', 'uploaded_asset',
-    'uploaded_team', 'uploaded_icon', 'uploaded_favicon'})
+    'static', 'uploaded_logo', 'uploaded_favicon'})
+_PROTECTED_UPLOAD_ENDPOINTS = frozenset({
+    'uploaded_asset', 'uploaded_team', 'uploaded_icon'})
 
 
 def _get_pool(db_name: str) -> psycopg2.pool.ThreadedConnectionPool:
@@ -156,22 +149,27 @@ def _release_connection(db_name: str, conn: Any) -> None:
         pass
 
 
+def get_openatlas_cursor() -> Any:
+    """Lazily open the OpenAtlas DB connection and cursor on first use."""
+    if 'openatlas_cursor' in g:
+        return g.openatlas_cursor
+    g.openatlas_db = connect(app.config['OPENATLAS_DATABASE_NAME'])
+    g.openatlas_cursor = g.openatlas_db.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor)
+    return g.openatlas_cursor
+
+
+# pylint: disable=cyclic-import, import-outside-toplevel, wrong-import-position
+from histarchexplorer.views import (
+    admin, login, views, about, entity, entities, search, media, publication,
+    outcome, vocabulary)
+from histarchexplorer.api.api_access import ApiAccess
+
+csrf.exempt(app.view_functions['search'])
 
 
 def create_icon(css_class: str) -> str:
     return f'<i class="{html.escape(css_class, quote=True)}"></i>'
-
-
-def get_icon_url(filename: str) -> str:
-    safe_name = secure_filename(filename)
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'icons')
-    entity_icon_path = os.path.join(
-        app.static_folder or '', 'images', 'entity_icons', safe_name)
-    if safe_name and os.path.exists(os.path.join(uploads_path, safe_name)):
-        return url_for('uploaded_icon', filename=safe_name)
-    if safe_name and os.path.exists(entity_icon_path):
-        return url_for('static', filename=f'images/entity_icons/{safe_name}')
-    return url_for('static', filename=f'images/icons/{safe_name}')
 
 
 def create_image_icon(file_name: str) -> str:
@@ -217,14 +215,16 @@ def before_request() -> Response | None:
     g.db = connect(app.config['DATABASE_NAME'])
     g.cursor = g.db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
-    g.openatlas_db = connect(app.config['OPENATLAS_DATABASE_NAME'])
-    g.openatlas_cursor = g.openatlas_db.cursor(
-        cursor_factory=psycopg2.extras.RealDictCursor)
-
     if request.path.startswith('/reset') or request.endpoint == 'cache_status':
         return None
 
     g.settings = Settings.load_from_db()
+    if request.endpoint in _PROTECTED_UPLOAD_ENDPOINTS:
+        if (g.settings.access_restriction
+                and not current_user.is_authenticated):
+            return redirect(url_for('login'))
+        return None
+
     global _INITIAL_SYNC_DONE  # pylint: disable=global-statement
     if not _INITIAL_SYNC_DONE:
         synchronize_logos_with_db()
@@ -287,33 +287,21 @@ def before_request() -> Response | None:
         try:
             from install.upgrade import (  # type: ignore[attr-defined]
                 get_pending_migrations)
-            with g.db.cursor() as cur:
-                g.pending_upgrades = get_pending_migrations(cur)
+            if app.config.get('TESTING'):
+                with g.db.cursor() as cur:
+                    g.pending_upgrades = get_pending_migrations(cur)
+            else:
+                cached_upgrades = cache.get('tng_pending_upgrades')
+                if cached_upgrades is None:
+                    with g.db.cursor() as cur:
+                        cached_upgrades = get_pending_migrations(cur)
+                    cache.set(
+                        'tng_pending_upgrades', cached_upgrades, timeout=60)
+                g.pending_upgrades = cached_upgrades
         except Exception as exc:
             app.logger.warning('Pending migration check failed: %s', exc)
 
     return None
-
-
-def get_logo_url(filename: str) -> str:
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'logos')
-    if os.path.exists(os.path.join(uploads_path, filename)):
-        return url_for('uploaded_logo', filename=filename)
-    return url_for('static', filename='images/logos/' + filename)
-
-
-def get_asset_url(filename: str) -> str:
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'assets')
-    if os.path.exists(os.path.join(uploads_path, filename)):
-        return url_for('uploaded_asset', filename=filename)
-    return url_for('static', filename='assets/' + filename)
-
-
-def get_team_url(filename: str) -> str:
-    uploads_path = os.path.join(app.root_path, '..', 'uploads', 'team')
-    if os.path.exists(os.path.join(uploads_path, filename)):
-        return url_for('uploaded_team', filename=filename)
-    return url_for('static', filename='images/team/' + filename)
 
 
 def _get_cached_logo_map() -> dict[int, str]:

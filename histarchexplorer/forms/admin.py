@@ -22,7 +22,7 @@ class MapForm(FlaskForm):
     inputorder = IntegerField(_('order'), validators=[Optional()], default=0)
     description = TextAreaField(
         _('Leaflet Tile Layer String'),
-        validators=[DataRequired()])
+        validators=[DataRequired(), validate_http_url])
 
 
 class GeneralSettingsForm(FlaskForm):
