@@ -45,6 +45,9 @@
 
     const center = bounds.getCenter();
 
+    if (!window.maptilerApiKey) {
+        console.warn('MAPTILER_API_KEY is not configured - MapTiler requests will fail with 403.');
+    }
     const maptilerKey = encodeURIComponent(window.maptilerApiKey || '');
     const map = new maplibregl.Map({
         container: 'mymap',

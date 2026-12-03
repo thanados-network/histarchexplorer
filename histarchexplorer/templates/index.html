@@ -156,8 +156,9 @@
             <a href="{{ url_for('entities', tab_name=card.tab) }}" class="text-decoration-none">
               <div class="card h-100 border-0 shadow-sm p-3 kpi-metric-card kpi-metric--{{ card.color_key }}">
                 <div class="kpi-metric__icon mb-2"><i class="bi {{ card.icon }}"></i></div>
-                <h3 class="fw-bold mb-0 text-body">{{ card.count }}</h3>
                 <p class="text-muted small mb-0">{{ card.label }}</p>
+                  <h3 class="fw-bold mb-0 text-body">{{ card.count }}</h3>
+
               </div>
             </a>
           </div>

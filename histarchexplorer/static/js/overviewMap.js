@@ -39,6 +39,9 @@
     }
 
     // === MapLibre setup ===
+    if (!window.maptilerApiKey) {
+        console.warn("MAPTILER_API_KEY is not configured - MapTiler requests will fail with 403.");
+    }
     const maptilerKey = encodeURIComponent(window.maptilerApiKey || "");
     const overviewMap = new maplibregl.Map({
         container,
