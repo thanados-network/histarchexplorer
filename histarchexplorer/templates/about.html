@@ -630,7 +630,9 @@
                       </span>
                     </div>
                     <h5 class="card-title text-body fw-bold fs-6">{{ p_name }}</h5>
-                    {% set p_desc = best_label(p.description) %}
+                    {# Raw label (not via best_label macro, which returns escaped Markup and would defeat striptags) #}
+                    {% set p_desc = p.description.display.label
+                       if p.description and p.description.display and p.description.display.label else '' %}
                     {% if p_desc %}
                       <p class="card-text text-muted small mb-3">
                         {{ p_desc | striptags | truncate(120) }}
