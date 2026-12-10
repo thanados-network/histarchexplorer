@@ -2,374 +2,384 @@
 
 {% block content %}
 
-  <script>
-    window.landingMapStyle = {{ (map.strip() if map else "") | tojson | safe }};
-    window.landingStats = {{ landing_stats | tojson | safe }};
-  </script>
+    <script>
+        window.landingMapStyle = {{ (map.strip() if map else "") | tojson | safe }};
+        window.landingStats = {{ landing_stats | tojson | safe }};
+    </script>
 
-  <div class="page-wrapper landing-page-wrapper">
-    <!-- Hero Section -->
-    <header
-      class="hero-section text-white position-relative
+    <div class="page-wrapper landing-page-wrapper">
+        <!-- Hero Section -->
+        <header
+                class="hero-section text-white position-relative
              {% if map_data.img_map == 'image' %}hero-with-bg{% endif %}"
-      {% if map_data.img_map == 'image' and map_data.index_img %}
-      style="background-image: linear-gradient(rgba(15, 23, 42, 0.78),
-             rgba(15, 23, 42, 0.88)), url('{{ map_data.index_img }}');"
-      {% endif %}>
-      <div class="container py-5 position-relative hero-content">
-        <div class="row justify-content-center text-center">
-          <div class="col-lg-10 col-xl-9">
+                {% if map_data.img_map == 'image' and map_data.img %}
+                style="background-image: linear-gradient(rgb(8 29 81 / 0.78),
+                        rgb(19 25 37 / 0.88)), url('{{ map_data.img }}');"
+                {% endif %}>
+            <div class="container py-5 position-relative hero-content">
+                <div class="row justify-content-center text-center">
+                    <div class="col-lg-10 col-xl-9">
 
-            <h1 class="display-4 fw-bold mb-3 tracking-tight text-white">
-              {% if main_project and 'display' in main_project.name %}
-                {{ main_project.name['display']['label'] }}
-              {% else %}
-                Histarchexplorer
-              {% endif %}
-            </h1>
+                        <h1 class="display-4 fw-bold mb-3 tracking-tight text-white">
+                            {% if main_project and 'display' in main_project.name %}
+                                {{ main_project.name['display']['label'] }}
+                            {% else %}
+                                Histarchexplorer
+                            {% endif %}
+                        </h1>
 
-            <p class="lead text-white-50 mb-4 px-md-5">
-              {% if main_project and main_project.description and 'display' in main_project.description
-                    and main_project.description['display']['label'] %}
-                {{ main_project.description['display']['label'] | striptags }}
-              {% else %}
-                {{ _('Scientific research platform for archaeological burial and settlement data.') }}
-              {% endif %}
-            </p>
+                        <p class="lead text-white text-opacity-85 mb-4 px-md-5">
+                            {% if main_project and main_project.description and 'display_x' in main_project.description
+                    and main_project.description['display_x']['label'] %}
+                                {{ main_project.description['display']['label'] | striptags }}
+                            {% else %}
+                                {{ _('The THANADOS-Network is an open research network developed to present and visualise
+                                data from all fields of cultural heritage studies, archaeology and history with a focus on medieval Europe.') }}
+                                <a href="{{ url_for('about') }}" class="hero-more-link">{{ _('learn more...') }}</a>
+                            {% endif %}
+                        </p>
 
-            <!-- Quick Search Bar -->
-            <div class="row justify-content-center mb-4">
-              <div class="col-md-9 col-lg-8">
-                <form action="{{ url_for('search') }}"
-                      method="GET"
-                      id="heroSearchForm"
-                      class="hero-search-form position-relative shadow-lg">
-                  <div class="input-group input-group-lg bg-white rounded-pill overflow-hidden p-1">
+                    {%  if main_project.search %}
+
+                        <!-- Quick Search Bar -->
+                       <div class="row justify-content-center mb-4">
+                            <div class="col-md-9 col-lg-8">
+                                <form action="{{ url_for('search') }}"
+                                      method="GET"
+                                      id="heroSearchForm"
+                                      class="hero-search-form position-relative shadow-lg">
+                                    <div class="input-group input-group-lg bg-white rounded-pill overflow-hidden p-1">
                     <span class="input-group-text bg-transparent border-0 text-muted ps-3">
                       <i class="bi bi-search"></i>
                     </span>
-                    <input type="text"
-                           id="heroSearchInput"
-                           name="q"
-                           autocomplete="off"
-                           class="form-control border-0 shadow-none px-2 text-dark"
-                           placeholder="{{ _('Search sites, features, finds, or literature...') }}"
-                           aria-label="{{ _('Search') }}"
-                           data-label-loading="{{ _('Searching...') }}"
-                           data-label-no-results="{{ _('No results found') }}">
-                    <button class="btn btn-primary rounded-pill px-4 fw-semibold" type="submit">
-                      {{ _('Search') }}
-                    </button>
-                  </div>
-                  <div id="heroSearchDropdown"
-                       class="hero-search-dropdown d-none text-start shadow-lg"
-                       role="listbox"></div>
-                </form>
-              </div>
-            </div>
+                                        <input type="text"
+                                               id="heroSearchInput"
+                                               name="q"
+                                               autocomplete="off"
+                                               class="form-control border-0 shadow-none px-2 text-dark"
+                                               placeholder="{{ _('Search sites, features, finds, or literature...') }}"
+                                               aria-label="{{ _('Search') }}"
+                                               data-label-loading="{{ _('Searching...') }}"
+                                               data-label-no-results="{{ _('No results found') }}">
+                                        <button class="btn btn-primary rounded-pill px-4 fw-semibold" type="submit">
+                                            {{ _('Search') }}
+                                        </button>
+                                    </div>
+                                    <div id="heroSearchDropdown"
+                                         class="hero-search-dropdown d-none text-start shadow-lg"
+                                         role="listbox"></div>
+                                </form>
+                            </div>
+                        </div>
+                        {% endif %}
 
-            <!-- Action Badges / CTAs -->
-            <div class="d-flex flex-wrap justify-content-center gap-3">
-              <a href="{{ url_for('entities') }}" class="btn btn-outline-light rounded-pill px-4 py-2">
-                <i class="bi bi-collection me-2"></i>{{ _('Explore Research Data') }}
-              </a>
-              <a href="#spatial-section" class="btn btn-outline-light rounded-pill px-4 py-2">
-                <i class="bi bi-map me-2"></i>{{ _('Interactive Map') }}
-              </a>
-              <a href="{{ url_for('search') }}" class="btn btn-outline-light rounded-pill px-4 py-2">
-                <i class="bi bi-sliders me-2"></i>{{ _('Advanced Search') }}
-              </a>
-            </div>
+                        <!-- Action Badges / CTAs -->
+                        <div class="d-flex flex-wrap justify-content-center gap-3">
+                            <a href="{{ url_for('entities') }}" class="btn btn-outline-light rounded-pill px-4 py-2">
+                                <i class="bi bi-collection me-2"></i>{{ _('Explore Research Data') }}
+                            </a>
+                            <a href="#spatial-section" class="btn btn-outline-light rounded-pill px-4 py-2">
+                                <i class="bi bi-map me-2"></i>{{ _('Interactive Map') }}
+                            </a>
+                            <a href="{{ url_for('search') }}" class="btn btn-outline-light rounded-pill px-4 py-2">
+                                <i class="bi bi-sliders me-2"></i>{{ _('Advanced Search') }}
+                            </a>
+                        </div>
 
-            <!-- FAIR / Standards Badges -->
-            <div
-              class="d-flex flex-wrap justify-content-center gap-3 mt-4 pt-3
-                     border-top border-white border-opacity-10 small text-white-50">
-              <span><i class="bi bi-shield-check text-success me-1"></i>CC BY 4.0</span>
-              <span><i class="bi bi-diagram-3 text-info me-1"></i>CIDOC CRM</span>
-              <span><i class="bi bi-link-45deg text-warning me-1"></i>Linked Open Data</span>
-              <span><i class="bi bi-database-check text-success me-1"></i>REST API</span>
+                        <!-- FAIR / Standards Badges -->
+                        <div
+                                class="d-flex flex-wrap justify-content-center gap-3 mt-4 pt-3
+                     border-top border-white border-opacity-15 small text-white text-opacity-75">
+                            <span><i class="bi bi-shield-check text-success me-1"></i>CC BY 4.0</span>
+                            <span><i class="bi bi-diagram-3 text-info me-1"></i>CIDOC CRM</span>
+                            <span><i class="bi bi-link-45deg text-warning me-1"></i>Linked Open Data</span>
+                            <span><i class="bi bi-database-check text-success me-1"></i>REST API</span>
+                        </div>
+                    </div>
+                </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </header>
+        </header>
 
-    <!-- Case Studies / Projects Showcase -->
-    {% if project_cards %}
-    <section class="py-5 bg-body-tertiary border-bottom">
-      <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <div>
+        <!-- Case Studies / Projects Showcase -->
+        {% if project_cards %}
+            <section class="py-5 bg-body-tertiary border-bottom">
+                <div class="container">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div>
             <span class="text-primary text-uppercase fw-bold small tracking-wider">
-              {{ _('Research Projects') }}
+              {{ _('Featured Projects') }}
             </span>
-            <h3 class="fw-bold mb-0 text-body">{{ _('Active Case Studies & Corpora') }}</h3>
-          </div>
-          <a href="{{ url_for('about') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
-            {{ _('Show all') }} <i class="bi bi-arrow-right ms-1"></i>
-          </a>
-        </div>
-
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
-          {% for p in project_cards[:4] %}
-            <div class="col">
-              <a href="{{ url_for('about', slug=p.slug) }}" class="text-decoration-none">
-                <div class="card h-100 shadow-sm border-0 project-highlight-card">
-                  {% if p.image %}
-                    <div class="card-img-top-wrapper">
-                      <img src="{{ p.image }}" class="card-img-top" alt="{{ p.name }}">
+                            {#<h3 class="fw-bold mb-0 text-body">{{ _('Active Case Studies & Corpora') }}</h3>#}
+                        </div>
+                        <a href="{{ url_for('about') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+                            {{ _('Show all') }} <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
                     </div>
-                  {% else %}
-                    <div class="card-img-placeholder d-flex align-items-center justify-content-center fw-bold">
-                      {{ p.acronym or p.name[:3] }}
+
+                    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+                        {% for p in project_cards[:4] %}
+                            <div class="col">
+                                <a href="{{ url_for('about', slug=p.slug) }}" class="text-decoration-none">
+                                    <div class="card h-100 shadow-sm border-0 project-highlight-card">
+                                        {% if p.image %}
+                                            <div class="card-img-top-wrapper">
+                                                <img src="{{ p.image }}" class="card-img-top" alt="{{ p.name }}">
+                                            </div>
+                                        {% else %}
+                                            <div class="card-img-placeholder d-flex align-items-center justify-content-center fw-bold">
+                                                {{ p.acronym or p.name[:3] }}
+                                            </div>
+                                        {% endif %}
+                                        <div class="card-body">
+                                            <span class="badge bg-primary-subtle text-primary mb-2">{{ p.acronym }}</span>
+                                            <h5 class="card-title text-body fw-bold fs-6">{{ p.name }}</h5>
+                                            {% if p.description %}
+                                                <p class="card-text text-muted small">{{ p.description | striptags | truncate(100) }}</p>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </a>
+                            </div>
+                        {% endfor %}
                     </div>
-                  {% endif %}
-                  <div class="card-body">
-                    <span class="badge bg-primary-subtle text-primary mb-2">{{ p.acronym }}</span>
-                    <h5 class="card-title text-body fw-bold fs-6">{{ p.name }}</h5>
-                    {% if p.description %}
-                      <p class="card-text text-muted small">{{ p.description | striptags | truncate(100) }}</p>
-                    {% endif %}
-                  </div>
                 </div>
-              </a>
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-    </section>
-    {% endif %}
+            </section>
+        {% endif %}
 
-    <!-- Research Metrics / KPI Dashboard -->
-    {% if kpi_cards %}
-    <section class="py-5 border-bottom">
-      <div class="container">
-        <div class="text-center mb-5">
-          <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Dataset') }}</span>
-          <h2 class="fw-bold text-body">{{ _('Research in Numbers') }}</h2>
-        </div>
+        <!-- Research Metrics / KPI Dashboard -->
+        {% if kpi_cards %}
+            <section class="py-5 border-bottom">
+                <div class="container">
+                    <div class="text-center mb-5">
+                        <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Dataset') }}</span>
 
-        <div class="row g-3 g-md-4 text-center justify-content-center">
-          {% for card in kpi_cards %}
-          <div class="col-6 col-md-4 col-lg-2">
-            <a href="{{ url_for('entities', tab_name=card.tab) }}" class="text-decoration-none">
-              <div class="card h-100 border-0 shadow-sm p-3 kpi-metric-card kpi-metric--{{ card.color_key }}">
-                <div class="kpi-metric__icon mb-2"><i class="bi {{ card.icon }}"></i></div>
-                <p class="text-muted small mb-0">{{ card.label }}</p>
-                  <h3 class="fw-bold mb-0 text-body">{{ card.count }}</h3>
+                    </div>
 
-              </div>
-            </a>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </section>
-    {% endif %}
+                    <div class="row g-3 g-md-4 text-center justify-content-center">
+                        {% for card in kpi_cards %}
+                            <div class="col-6 col-md-4 col-lg-2">
+                                <a href="{{ url_for('entities', tab_name=card.tab) }}" class="text-decoration-none">
+                                    <div class="card h-100 border-0 shadow-sm p-3 kpi-metric-card kpi-metric--{{ card.color_key }}">
+                                        <div class="kpi-metric__icon mb-2"><i class="bi {{ card.icon }}"></i></div>
+                                        <p class="text-muted small mb-0">{{ card.label }}</p>
+                                        <h3 class="fw-bold mb-0 text-body">{{ card.count }}</h3>
 
-    <!-- Scientific Charts Section (Chronology & Typology) -->
-    {% if landing_stats.chronology or landing_stats.site_types %}
-    <section class="py-5 bg-body-tertiary border-bottom">
-      <div class="container">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-          <div>
-            <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Analyses') }}</span>
-            <h3 class="fw-bold mb-0 text-body">{{ _('Scientific Data Distribution') }}</h3>
-          </div>
-          <div class="text-muted small">
-            <i class="bi bi-bar-chart-line me-1"></i>{{ _('Interactive Histograms') }}
-          </div>
-        </div>
-
-        <div class="row g-4">
-          <!-- Chronology Chart -->
-          <div class="col-lg-7">
-            <div class="card h-100 border-0 shadow-sm p-4">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold mb-0 text-body">
-                  <i class="bi bi-calendar-range text-primary me-2"></i>{{ _('Chronological Distribution') }}
-                </h5>
-                <span class="badge bg-secondary-subtle text-secondary">{{ _('Dated AD') }}</span>
-              </div>
-              <p class="text-muted small mb-3">
-                {{ _('Distribution of archaeological datings by century (Late Antiquity to Middle Ages).') }}
-              </p>
-              <div class="chart-container position-relative" style="height: 280px;">
-                <canvas id="chronoChartCanvas"
-                        data-label-density="{{ _('Dating density') }}"
-                        data-label-entities="{{ _('entities') }}"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <!-- Typology Chart -->
-          <div class="col-lg-5">
-            <div class="card h-100 border-0 shadow-sm p-4">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold mb-0 text-body">
-                  <i class="bi bi-pie-chart text-primary me-2"></i>{{ _('Typological Breakdown') }}
-                </h5>
-                <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" id="btnShowSiteTypes" class="btn btn-outline-secondary active">
-                    {{ _('Places') }}
-                  </button>
-                  <button type="button" id="btnShowArtifactTypes" class="btn btn-outline-secondary">
-                    {{ _('Finds') }}
-                  </button>
+                                    </div>
+                                </a>
+                            </div>
+                        {% endfor %}
+                    </div>
                 </div>
-              </div>
-              <p class="text-muted small mb-3">
-                {{ _('Breakdown by the most documented classifications.') }}
-              </p>
-              <div class="chart-container position-relative" style="height: 280px;">
-                <canvas id="typologyChartCanvas"></canvas>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    {% endif %}
+            </section>
+        {% endif %}
 
-    <!-- Clustered Spatial Section (Lazy-Loaded Map) -->
-    <section id="spatial-section" class="py-5 border-bottom">
-      <div class="container">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-          <div>
-            <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Geography') }}</span>
-            <h3 class="fw-bold mb-0 text-body">{{ _('Spatial Distribution of Sites') }}</h3>
-          </div>
-          <a href="{{ url_for('entities', tab_name='places') }}" class="btn btn-sm btn-outline-primary rounded-pill">
-            <i class="bi bi-arrows-fullscreen me-1"></i>{{ _('Full Map View') }}
-          </a>
-        </div>
+        <!-- Scientific Charts Section (Chronology & Typology) -->
+        {% if landing_stats.chronology or landing_stats.site_types %}
+            <section class="py-5 bg-body-tertiary border-bottom">
+                <div class="container">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+                        <div>
+                            <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Analyses') }}</span>
 
-        <div class="card border-0 shadow-sm overflow-hidden position-relative landing-map-card">
-          <!-- Loading Spinner -->
-          <div
-            id="map-loading-indicator"
-            class="position-absolute top-50 start-50 translate-middle text-center d-none z-3">
-            <div class="spinner-border text-primary" role="status">
-              <span class="visually-hidden">{{ _('Loading...') }}</span>
-            </div>
-            <p class="small text-muted mt-2 fw-medium">{{ _('Loading spatial data...') }}</p>
-          </div>
+                        </div>
 
-          <!-- Map Container -->
-          <div
-            id="landing-cluster-map"
-            class="w-100 {% if map_data.greyscale %}map-gray{% endif %}"
-            data-label-view-details="{{ _('View details') }}"
-            style="height: 480px;"></div>
+                    </div>
 
-          <!-- Quick Overlay Control -->
-          <div class="position-absolute bottom-0 start-0 m-3 z-2">
-            <button id="btnActivateMap" type="button" class="btn btn-sm btn-light shadow-sm rounded-pill d-none">
-              <i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ _('Activate map') }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
+                    <div class="row g-4">
+                        <!-- Chronology Chart -->
+                        <div class="col-lg-7">
+                            <div class="card h-100 border-0 shadow-sm p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="fw-bold mb-0 text-body">
+                                        <i class="bi bi-calendar-range text-primary me-2"></i>{{ _('Chronological Distribution') }}
+                                    </h5>
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ _('Dated AD') }}</span>
+                                </div>
+                                <p class="text-muted small mb-3">
+                                    {{ _('Distribution of archaeological datings by century (Late Antiquity to Middle Ages).') }}
+                                </p>
+                                <div class="chart-container position-relative" style="height: 280px;">
+                                    <canvas id="chronoChartCanvas"
+                                            data-label-density="{{ _('Dating density') }}"
+                                            data-label-entities="{{ _('entities') }}"></canvas>
+                                </div>
+                            </div>
+                        </div>
 
-    <!-- Thematic Exploration Cards (Entry Points) -->
-    {% if thematic_cards %}
-    <section class="py-5 bg-body-tertiary border-bottom">
-      <div class="container">
-        <div class="text-center mb-5">
-          <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Systematics') }}</span>
-          <h2 class="fw-bold text-body">{{ _('Thematic Exploration') }}</h2>
-          <p class="text-muted">{{ _('Choose a thematic entry point to the research collections.') }}</p>
-        </div>
-
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4 justify-content-center">
-          {% for card in thematic_cards %}
-          <div class="col">
-            {% set card_url = url_for('entities', tab_name=card.target_tab, preset=card.id)
-               if card.target_tab else url_for('entities', preset=card.id) %}
-            <div class="card h-100 border-0 shadow-sm p-4 thematic-entry-card thematic-entry--{{ card.view_class }}">
-              <a href="{{ card_url }}" class="text-decoration-none">
-                <div class="thematic-entry__icon mb-3">
-                  {% if card.icon_type == 'css' %}
-                    <i class="{{ card.icon_value }} fs-3 text-body"></i>
-                  {% else %}
-                    <img src="{{ card.icon_value }}"
-                         onerror="this.src='/static/images/entity_icons/item.png'"
-                         alt="{{ card.title }}">
-                  {% endif %}
+                        <!-- Typology Chart -->
+                        <div class="col-lg-5">
+                            <div class="card h-100 border-0 shadow-sm p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="fw-bold mb-0 text-body">
+                                        <i class="bi bi-pie-chart text-primary me-2"></i>{{ _('Typological Breakdown') }}
+                                    </h5>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" id="btnShowSiteTypes"
+                                                class="btn btn-outline-secondary active">
+                                            {{ _('Places') }}
+                                        </button>
+                                        <button type="button" id="btnShowArtifactTypes"
+                                                class="btn btn-outline-secondary">
+                                            {{ _('Finds') }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <p class="text-muted small mb-3">
+                                    {{ _('Breakdown by the most documented classifications.') }}
+                                </p>
+                                <div class="chart-container position-relative" style="height: 280px;">
+                                    <canvas id="typologyChartCanvas"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <h5 class="fw-bold text-body mb-2">{{ card.title }}</h5>
-              </a>
-              {% if card.description %}
-                <p class="text-muted small mb-3">{{ card.description }}</p>
-              {% endif %}
-              <div class="d-flex flex-wrap gap-2 mt-auto pt-2">
-                {% if card.tab_buttons %}
-                  {% for btn in card.tab_buttons %}
-                    <a href="{{ url_for('entities', tab_name=btn.tab, preset=card.id) }}"
-                       class="btn btn-sm {{ btn.btn_class }} rounded-pill">
-                      <i class="bi {{ btn.icon }} me-1"></i>{{ btn.label }}
+            </section>
+        {% endif %}
+
+        <!-- Clustered Spatial Section (Lazy-Loaded Map) -->
+        <section id="spatial-section" class="py-5 border-bottom">
+            <div class="container">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+                    <div>
+                        <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Spatial Distribution') }}</span>
+
+                    </div>
+                    <a href="{{ url_for('entities', tab_name='places') }}"
+                       class="btn btn-sm btn-outline-primary rounded-pill">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>{{ _('Full Map View') }}
                     </a>
-                  {% endfor %}
-                {% else %}
-                  <a href="{{ card_url }}"
-                     class="btn btn-sm {{ card.btn_class }} rounded-pill">
-                    {{ card.button_label }} <i class="bi bi-arrow-right ms-1"></i>
-                  </a>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </section>
-    {% endif %}
-
-    <!-- Citation Section -->
-    <section class="py-5">
-      <div class="container">
-        <div class="row justify-content-center">
-          <!-- Citation Module -->
-          <div class="col-lg-8">
-            <div class="card h-100 border-0 shadow-sm p-4">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold mb-0 text-body">
-                  <i class="bi bi-quote text-primary me-2"></i>{{ _('Recommended Citation') }}
-                </h5>
-                <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" id="tabCitationApa" class="btn btn-outline-secondary active">APA</button>
-                  <button type="button" id="tabCitationBibtex" class="btn btn-outline-secondary">BibTeX</button>
                 </div>
-              </div>
-              <p class="text-muted small mb-3">
-                {{ _('Please use the following reference when citing this repository in academic work:') }}
-              </p>
-              <div class="bg-body-secondary p-3 rounded-3 font-monospace small mb-3 overflow-auto"
-                   id="citationContent"
-                   data-apa="{{ citation_apa }}"
-                   data-bibtex="{{ citation_bibtex }}"
-                   style="max-height: 140px; white-space: pre-wrap;">{{ citation_apa }}</div>
-              <div class="d-flex justify-content-end">
-                <button type="button"
-                        id="btnCopyCitation"
-                        class="btn btn-sm btn-outline-primary rounded-pill"
-                        data-label-copied="{{ _('Copied!') }}">
-                  <i class="bi bi-clipboard me-1"></i>{{ _('Copy citation') }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- Footer inside scrollable page-wrapper -->
-    {% include 'footer.html' %}
-  </div>
 
-  <!-- External JS modules for Landing Page -->
-  <script src="{{ url_for('static', filename='js/landingCharts.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/index.js') }}"></script>
+                <div class="card border-0 shadow-sm overflow-hidden position-relative landing-map-card">
+                    <!-- Loading Spinner -->
+                    <div
+                            id="map-loading-indicator"
+                            class="position-absolute top-50 start-50 translate-middle text-center d-none z-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">{{ _('Loading...') }}</span>
+                        </div>
+                        <p class="small text-muted mt-2 fw-medium">{{ _('Loading spatial data...') }}</p>
+                    </div>
+
+                    <!-- Map Container -->
+                    <div
+                            id="landing-cluster-map"
+                            class="w-100 {% if map_data.greyscale %}map-gray{% endif %}"
+                            data-label-view-details="{{ _('View details') }}"
+                            style="height: 480px;"></div>
+
+                    <!-- Quick Overlay Control -->
+                    <div class="position-absolute bottom-0 start-0 m-3 z-2">
+                        <button id="btnActivateMap" type="button"
+                                class="btn btn-sm btn-light shadow-sm rounded-pill d-none">
+                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ _('Activate map') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Thematic Exploration Cards (Entry Points) -->
+        {% if thematic_cards %}
+            <section class="py-5 bg-body-tertiary border-bottom">
+                <div class="container">
+                    <div class="text-center mb-5">
+                        <span class="text-primary text-uppercase fw-bold small tracking-wider">{{ _('Topics') }}</span>
+                        <p class="text-muted">{{ _('Choose a thematic entry point to the research collections.') }}</p>
+                    </div>
+
+                    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4 justify-content-center">
+                        {% for card in thematic_cards %}
+                            <div class="col">
+                                {% set card_url = url_for('entities', tab_name=card.target_tab, preset=card.id)
+               if card.target_tab else url_for('entities', preset=card.id) %}
+                                <div class="card h-100 border-0 shadow-sm p-4 thematic-entry-card thematic-entry--{{ card.view_class }}">
+                                    <a href="{{ card_url }}" class="text-decoration-none">
+                                        <div class="thematic-entry__icon mb-3">
+                                            {% if card.icon_type == 'css' %}
+                                                <i class="{{ card.icon_value }} fs-3 text-body"></i>
+                                            {% else %}
+                                                <img src="{{ card.icon_value }}"
+                                                     onerror="this.src='/static/images/entity_icons/item.png'"
+                                                     alt="{{ card.title }}">
+                                            {% endif %}
+                                        </div>
+                                        <h5 class="fw-bold text-body mb-2">{{ card.title }}</h5>
+                                    </a>
+                                    {% if card.description %}
+                                        <p class="text-muted small mb-3">{{ card.description }}</p>
+                                    {% endif %}
+                                    <div class="d-flex flex-wrap gap-2 mt-auto pt-2">
+                                        {% if card.tab_buttons %}
+                                            {% for btn in card.tab_buttons %}
+                                                <a href="{{ url_for('entities', tab_name=btn.tab, preset=card.id) }}"
+                                                   class="btn btn-sm {{ btn.btn_class }} rounded-pill">
+                                                    <i class="bi {{ btn.icon }} me-1"></i>{{ btn.label }}
+                                                </a>
+                                            {% endfor %}
+                                        {% else %}
+                                            <a href="{{ card_url }}"
+                                               class="btn btn-sm {{ card.btn_class }} rounded-pill">
+                                                {{ card.button_label }} <i class="bi bi-arrow-right ms-1"></i>
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+
+        <!-- Citation Section -->
+        <section class="py-5">
+            <div class="container">
+                <div class="row justify-content-center">
+                    <!-- Citation Module -->
+                    <div class="col-lg-8">
+                        <div class="card h-100 border-0 shadow-sm p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="fw-bold mb-0 text-body">
+                                    <i class="bi bi-quote text-primary me-2"></i>{{ _('Recommended Citation') }}
+                                </h5>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" id="tabCitationApa" class="btn btn-outline-secondary active">
+                                        APA
+                                    </button>
+                                    <button type="button" id="tabCitationBibtex" class="btn btn-outline-secondary">
+                                        BibTeX
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-muted small mb-3">
+                                {{ _('Please use the following reference when citing this repository in academic work:') }}
+                            </p>
+                            <div class="bg-body-secondary p-3 rounded-3 font-monospace small mb-3 overflow-auto"
+                                 id="citationContent"
+                                 data-apa="{{ citation_apa }}"
+                                 data-bibtex="{{ citation_bibtex }}"
+                                 style="max-height: 140px; white-space: pre-wrap;">{{ citation_apa }}</div>
+                            <div class="d-flex justify-content-end">
+                                <button type="button"
+                                        id="btnCopyCitation"
+                                        class="btn btn-sm btn-outline-primary rounded-pill"
+                                        data-label-copied="{{ _('Copied!') }}">
+                                    <i class="bi bi-clipboard me-1"></i>{{ _('Copy citation') }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- Footer inside scrollable page-wrapper -->
+        {% include 'footer.html' %}
+    </div>
+
+    <!-- External JS modules for Landing Page -->
+    <script src="{{ url_for('static', filename='js/landingCharts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/index.js') }}"></script>
 
 {% endblock %}

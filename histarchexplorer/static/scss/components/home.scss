@@ -19,6 +19,21 @@
     background-position: center;
     background-repeat: no-repeat;
   }
+
+  .hero-more-link {
+    display: block;
+    padding-top: 1rem;
+    color: #ffffff;
+    font-weight: 500;
+    text-decoration: none;
+    margin-left: 0.35rem;
+    transition: color 0.2s ease-in-out;
+
+    &:hover {
+      color: #99c1ff;
+      text-decoration: none;
+    }
+  }
 }
 
 .hero-search-form {
