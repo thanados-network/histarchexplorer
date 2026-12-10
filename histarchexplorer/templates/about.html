@@ -71,7 +71,7 @@
 
                         <!-- Hero Action CTAs -->
                         <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
-                            {% if active.website %}
+                            {% if active.website and not active.main_project %}
                                 <a href="{{ active.website }}"
                                    target="_blank"
                                    rel="noopener"
@@ -125,7 +125,7 @@
                                 </p>
                             {% endif %}
 
-                            {% if active.website %}
+                            {% if active.website and not active.main_project %}
                                 <div class="mt-4 pt-2 text-center">
                                     <a href="{{ active.website }}"
                                        target="_blank"
