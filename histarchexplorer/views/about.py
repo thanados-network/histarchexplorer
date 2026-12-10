@@ -76,14 +76,6 @@ def about(slug: Optional[str] = None) -> Response | str | ResponseValue:
     else:
         active = main_project
 
-    project_choices = []
-    if slug:
-        for p in all_projects:
-            if p is not active:
-                project_choices.append(p)
-    else:
-        project_choices = sub_projects
-
     people_map: dict[int, dict[str, Any]] = {}
     institutions_map: dict[int, dict[str, Any]] = {}
     institutions_by_role: dict[Any, Any] = {}
@@ -159,13 +151,14 @@ def about(slug: Optional[str] = None) -> Response | str | ResponseValue:
         f'  url = {{{active_url}}}\n'
         f'}}')
 
+
     return render_page_template(
         'about',
         active=active,
         main_project=main_project,
         all_projects=all_projects,
         project_slugs=project_slugs,
-        sub_projects=project_choices or sub_projects,
+        sub_projects=sub_projects if not slug else [],
         config_entities_mapped=config_entities_mapped,
         people=list(people_map.values()),
         team_roles=team_roles,

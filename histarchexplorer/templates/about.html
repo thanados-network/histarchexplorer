@@ -107,7 +107,7 @@
             <div class="container">
                 <div class="row g-4 align-items-start">
                     <!-- Main Description Column -->
-                    <div class="col-lg-8">
+                    <div class="col {% if keyfacts %}-lg-8{% else %}-lg-12{% endif %}">
                         <div class="card border-0 shadow-sm p-4 p-lg-5 about-description-card h-100">
                             <div class="mb-3">
                 <span class="text-primary text-uppercase fw-bold small tracking-wider">
@@ -128,6 +128,7 @@
                     </div>
 
                     <!-- Project Key Facts Sidebar -->
+                   {%  if keyfacts %}
                     <div class="col-lg-4">
                         <div class="card border-0 shadow-sm p-4 about-facts-card">
                             <h5 class="fw-bold text-body mb-3 d-flex align-items-center gap-2">
@@ -221,6 +222,7 @@
                             </div>
                         </div>
                     </div>
+                {%  endif %}
                 </div>
             </div>
         </section>
@@ -577,7 +579,7 @@
         </section>
 
         <!-- Case Studies / Sub-Projects Showcase -->
-        {% if sub_projects %}
+        {% if sub_projects and active.main_project %}
             <section class="py-5 border-bottom">
                 <div class="container">
                     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -586,11 +588,6 @@
               {{ _('Featured Projects') }}
             </span>
                         </div>
-                        {% if not active.main_project %}
-                            <a href="{{ url_for('about') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
-                                <i class="bi bi-arrow-left me-1"></i>{{ _('Main Project') }}
-                            </a>
-                        {% endif %}
                     </div>
 
                     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
