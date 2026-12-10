@@ -124,6 +124,19 @@
                                     {{ _('Scientific research project within the Histarchexplorer repository.') }}
                                 </p>
                             {% endif %}
+
+                            {% if active.website %}
+                                <div class="mt-4 pt-2 text-center">
+                                    <a href="{{ active.website }}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="btn btn-sm btn-outline-primary rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2">
+                                        <i class="bi bi-globe2"></i>
+                                        <span>{{ _('learn more...') }}</span>
+                                        <i class="bi bi-box-arrow-up-right small"></i>
+                                    </a>
+                                </div>
+                            {% endif %}
                         </div>
                     </div>
 
