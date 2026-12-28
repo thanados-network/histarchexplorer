@@ -15,14 +15,15 @@ import sys
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
-import requests as requests  # type: ignore[import-untyped]
+import requests as requests
 from flask import current_app, g
 
-ACTIVE_STATES = ('queued', 'running')
+ACTIVE_STATES = ("queued", "running")
 MAX_ATTEMPTS = 3
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -39,7 +40,7 @@ def track_child_process(proc: subprocess.Popen[Any]) -> None:
 
 
 def timestamp() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class JobTracker:
@@ -48,30 +49,33 @@ class JobTracker:
     def __init__(self, name: str, defaults: dict[str, Any]) -> None:
         self.name = name
         self.defaults = defaults
-        self.directory = Path(current_app.config.get(
-            'CACHE_JOBS_DIR',
-            Path(current_app.instance_path) / 'cache-jobs'))
+        self.directory = Path(
+            current_app.config.get(
+                "CACHE_JOBS_DIR",
+                Path(current_app.instance_path) / "cache-jobs",
+            )
+        )
         self.directory.mkdir(parents=True, exist_ok=True)
 
     @property
     def _status_path(self) -> Path:
-        return self.directory / f'{self.name}.json'
+        return self.directory / f"{self.name}.json"
 
     @property
     def _status_lock_path(self) -> Path:
-        return self.directory / f'{self.name}.status.lock'
+        return self.directory / f"{self.name}.status.lock"
 
     @property
     def _log_path(self) -> Path:
-        return self.directory / f'{self.name}.log'
+        return self.directory / f"{self.name}.log"
 
     @property
     def _pid_path(self) -> Path:
-        return self.directory / f'{self.name}.pid'
+        return self.directory / f"{self.name}.pid"
 
     @property
     def _cancel_path(self) -> Path:
-        return self.directory / f'{self.name}.cancel'
+        return self.directory / f"{self.name}.cancel"
 
     def is_cancelled(self) -> bool:
         return self._cancel_path.exists()
@@ -82,12 +86,11 @@ class JobTracker:
     def clear_pid(self) -> None:
         self._pid_path.unlink(missing_ok=True)
 
-    def lock(self) -> Optional[int]:
+    def lock(self) -> int | None:
         """Return a file descriptor holding the job lock, or None if busy."""
         fd = os.open(
-            self.directory / f'{self.name}.lock',
-            os.O_CREAT | os.O_RDWR,
-            0o600)
+            self.directory / f"{self.name}.lock", os.O_CREAT | os.O_RDWR, 0o600
+        )
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -100,17 +103,19 @@ class JobTracker:
             stored = json.loads(self._status_path.read_text())
         except (OSError, ValueError):
             stored = {}
-        return {key: stored.get(key, value)
-                for key, value in self.defaults.items()}
+        return {
+            key: stored.get(key, value) for key, value in self.defaults.items()
+        }
 
     def write(self, **fields: Any) -> dict[str, Any]:
         """Serialize and merge fields with an atomic file replacement."""
-        with self._status_lock_path.open('a', encoding='utf-8') as lock_file:
+        with self._status_lock_path.open("a", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
             status = self.read()
             status.update(fields, updated_at=timestamp())
             temporary = self._status_path.with_suffix(
-                f'.{uuid.uuid4().hex}.tmp')
+                f".{uuid.uuid4().hex}.tmp"
+            )
             try:
                 temporary.write_text(json.dumps(status))
                 os.replace(temporary, self._status_path)
@@ -121,19 +126,20 @@ class JobTracker:
     def status(self) -> dict[str, Any]:
         """Return the status, flagging active jobs whose worker died."""
         status = self.read()
-        if status['state'] in ACTIVE_STATES:
+        if status["state"] in ACTIVE_STATES:
             fd = self.lock()
             if fd is not None:
                 try:
                     status = self.write(
-                        state='interrupted', finished_at=timestamp())
+                        state="interrupted", finished_at=timestamp()
+                    )
                 finally:
                     os.close(fd)
         return status
 
     def start(
-            self, script: str, arguments: list[str],
-            initial: dict[str, Any]) -> bool:
+        self, script: str, arguments: list[str], initial: dict[str, Any]
+    ) -> bool:
         """Launch a detached worker. False means the job is already busy."""
         fd = self.lock()
         if fd is None:
@@ -141,41 +147,56 @@ class JobTracker:
         try:
             self.clear_cancel()
             now = timestamp()
-            self.write(**dict(
-                self.defaults, **initial, state='queued', started_at=now,
-                finished_at=''))
-            with open(self._log_path, 'ab') as log_file:
+            self.write(
+                **dict(
+                    self.defaults,
+                    **initial,
+                    state="queued",
+                    started_at=now,
+                    finished_at="",
+                )
+            )
+            with open(self._log_path, "ab") as log_file:
                 proc = subprocess.Popen(
-                    [sys.executable, str(ROOT / script), '--lock-fd', str(fd),
-                     *arguments],
-                    cwd=str(ROOT), pass_fds=(fd,), start_new_session=True,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=log_file)
-            pid = getattr(proc, 'pid', None)
+                    [
+                        sys.executable,
+                        str(ROOT / script),
+                        "--lock-fd",
+                        str(fd),
+                        *arguments,
+                    ],
+                    cwd=str(ROOT),
+                    pass_fds=(fd,),
+                    start_new_session=True,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=log_file,
+                )
+            pid = getattr(proc, "pid", None)
             if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
-                self._pid_path.write_text(str(pid), encoding='utf-8')
+                self._pid_path.write_text(str(pid), encoding="utf-8")
             track_child_process(proc)
             return True
         except Exception:
-            self.write(state='failed', finished_at=timestamp())
+            self.write(state="failed", finished_at=timestamp())
             raise
         finally:
             os.close(fd)
 
     def cancel(self) -> bool:
         """Signal an active worker to stop and mark the job cancelled."""
-        if self.status().get('state') not in ACTIVE_STATES:
+        if self.status().get("state") not in ACTIVE_STATES:
             return False
-        self._cancel_path.write_text(timestamp(), encoding='utf-8')
+        self._cancel_path.write_text(timestamp(), encoding="utf-8")
         try:
-            raw_pid = self._pid_path.read_text(encoding='utf-8').strip()
+            raw_pid = self._pid_path.read_text(encoding="utf-8").strip()
             pid = int(raw_pid) if raw_pid.isdigit() else 0
             if pid > 0 and pid != os.getpid():
                 os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
         self.clear_pid()
-        self.write(state='cancelled', finished_at=timestamp())
+        self.write(state="cancelled", finished_at=timestamp())
         return True
 
 
@@ -184,23 +205,31 @@ def retry_transient(operation: Callable[[], Any]) -> Any:
     for attempt in range(MAX_ATTEMPTS):
         try:
             return operation()
-        except (requests.ConnectionError, requests.Timeout,
-                requests.HTTPError) as error:
-            status = (error.response.status_code
-                      if error.response is not None else None)
+        except (
+            requests.ConnectionError,
+            requests.Timeout,
+            requests.HTTPError,
+        ) as error:
+            status = (
+                error.response.status_code
+                if error.response is not None
+                else None
+            )
             transient = (
                 isinstance(error, (requests.ConnectionError, requests.Timeout))
                 or status == 429
-                or (status is not None and 500 <= status < 600))
+                or (status is not None and 500 <= status < 600)
+            )
             if not transient or attempt == MAX_ATTEMPTS - 1:
                 raise
-            time.sleep(2 ** attempt)
-    raise RuntimeError('Retry attempts exhausted')  # pragma: no cover
+            time.sleep(2**attempt)
+    raise RuntimeError("Retry attempts exhausted")  # pragma: no cover
 
 
 def set_api_headers() -> None:
     """Set the same authorization headers as the request hook does."""
     g.api_headers = {}
-    if current_app.config.get('API_TOKEN'):
-        g.api_headers['Authorization'] = (
-            f"Bearer {current_app.config['API_TOKEN']}")
+    if current_app.config.get("API_TOKEN"):
+        g.api_headers["Authorization"] = (
+            f"Bearer {current_app.config['API_TOKEN']}"
+        )

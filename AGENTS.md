@@ -7,7 +7,7 @@
 - **DB Init**: `install/reset.sql`
 - **Translations**: `./histarchexplorer/translate.sh`
 - **Tests**: `pytest` (coverage: `pytest --cov=histarchexplorer`, skip slow: `pytest -m "not slow"`)
-- **Python Checks**: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy histarchexplorer install/upgrade.py tests`
+- **Python Checks**: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy histarchexplorer install/upgrade.py scripts tests`
 - **JS Lint**: `npm --prefix histarchexplorer/static run lint`
 - **Guardrails**: `uv run python scripts/check_guardrails.py` (add `--strict-scripts` to fail on legacy inline `<script>` warnings)
 
@@ -19,4 +19,5 @@
 ## Tooling & Enforcement
 - `pyproject.toml`: Ruff lint/format (standard `ruff format`, 79-char line length, Python 3.13+) and mypy configuration, plus `dev` dependency group.
 - `eslint.config.mjs`: ESLint v9 flat config for external ES6+ browser scripts in `histarchexplorer/static/js/` (120-char line length, vendor globals excluded from `no-undef`).
-- `scripts/check_guardrails.py`: Rejects top-level SQL transaction keywords in `install/upgrade/*.sql` and flags non-bootstrap inline `<script>` logic in templates. Wired into `.github/hooks/pre-commit` via `.github/hooks/setup-hooks.sh`.
+- `scripts/check_guardrails.py`: Rejects top-level SQL transaction keywords in `install/upgrade/*.sql` and flags non-bootstrap inline `<script>` logic in templates. Wired into `.github/hooks/pre-commit` via `.github/hooks/setup-hooks.sh`, which sets repo-local `core.hooksPath` to `.github/hooks` and chains any global `core.hooksPath` hooks.
+- **Agent verification**: Before finishing a task, AI agents MUST run Ruff (`uv run ruff check` and `uv run ruff format --check`), `mypy`, ESLint (when modifying JS files), and `uv run python scripts/check_guardrails.py` on all files they touched.

@@ -1,4 +1,7 @@
+import os
 import socket
+import stat
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -99,3 +102,81 @@ def test_external_network_is_blocked_by_conftest() -> None:
         pytest.raises(RuntimeError, match="Blocked external network"),
     ):
         sock.connect_ex(("93.184.216.34", 80))
+
+
+def test_chain_global_hook_invokes_global_hook_and_propagates_exit(
+    tmp_path: Path,
+) -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    chain_script = repo_root / ".github" / "hooks" / "_chain_global_hook.sh"
+    global_hooks = tmp_path / "global_hooks"
+    global_hooks.mkdir()
+    called_log = tmp_path / "called.txt"
+
+    hook = global_hooks / "pre-commit"
+    hook.write_text(
+        f'#!/bin/bash\nprintf "%s\\n" "$@" > "{called_log}"\n'
+        'exit "${TEST_HOOK_EXIT:-0}"\n',
+        encoding="utf-8",
+    )
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+
+    gitconfig = tmp_path / "gitconfig"
+    gitconfig.write_text(
+        f"[core]\n\thooksPath = {global_hooks}\n",
+        encoding="utf-8",
+    )
+
+    base_env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": str(gitconfig),
+        "GIT_CONFIG_SYSTEM": "/dev/null",
+    }
+
+    res_ok = subprocess.run(
+        [str(chain_script), "pre-commit", "arg1", "arg2"],
+        cwd=repo_root,
+        env={**base_env, "TEST_HOOK_EXIT": "0"},
+        check=False,
+        timeout=5,
+    )
+    assert res_ok.returncode == 0
+    assert called_log.read_text(encoding="utf-8").splitlines() == [
+        "arg1",
+        "arg2",
+    ]
+
+    res_fail = subprocess.run(
+        [str(chain_script), "pre-commit"],
+        cwd=repo_root,
+        env={**base_env, "TEST_HOOK_EXIT": "42"},
+        check=False,
+        timeout=5,
+    )
+    assert res_fail.returncode == 42
+
+
+def test_chain_global_hook_prevents_self_recursion(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    repo_hooks = repo_root / ".github" / "hooks"
+    chain_script = repo_hooks / "_chain_global_hook.sh"
+
+    gitconfig = tmp_path / "gitconfig"
+    gitconfig.write_text(
+        f"[core]\n\thooksPath = {repo_hooks}\n",
+        encoding="utf-8",
+    )
+
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": str(gitconfig),
+        "GIT_CONFIG_SYSTEM": "/dev/null",
+    }
+    res = subprocess.run(
+        [str(chain_script), "pre-commit"],
+        cwd=repo_root,
+        env=env,
+        check=False,
+        timeout=5,
+    )
+    assert res.returncode == 0

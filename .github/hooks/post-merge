@@ -11,3 +11,5 @@ else
   echo "⚠️  SCSS directory not found at: $STATIC_DIR/scss"
 fi
 
+
+"$REPO_ROOT/.github/hooks/_chain_global_hook.sh" post-merge "$@"

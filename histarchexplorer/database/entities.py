@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from flask import g
@@ -6,7 +5,9 @@ from flask import g
 from histarchexplorer import get_openatlas_cursor
 
 
-def get_entities_list(where_sql: str, params: tuple) -> list[dict[str, Any]]:
+def get_entities_list(
+    where_sql: str, params: tuple[Any, ...]
+) -> list[dict[str, Any]]:
     query = f"""
         SELECT jsonb_agg(
             jsonb_build_object(
@@ -46,15 +47,18 @@ SELECT a.name, a.id, a.description, a.openatlas_class_name, null AS typeid,
 FROM model.entity a WHERE id NOT IN (SELECT a.id
 FROM model.entity a JOIN model.link l1 ON l1.domain_id = a.id
 JOIN all_children ac ON l1.range_id = ac.id
-JOIN model.entity c ON c.id = ac.id WHERE l1.property_code = 'P2')) e {where_sql}
+JOIN model.entity c ON c.id = ac.id WHERE l1.property_code = 'P2')) e
+{where_sql}
     """
     cursor = get_openatlas_cursor()
     cursor.execute(query, params)
     result = cursor.fetchone()
-    return result.get('items', []) if result else []
+    return result.get("items", []) if result else []
 
 
-def get_geometries(where_sql: str, params: tuple) -> dict[str, Any] | list:
+def get_geometries(
+    where_sql: str, params: tuple[Any, ...]
+) -> dict[str, Any] | list[Any]:
     geom_query = f"""
             SELECT jsonb_build_object(
                 'type', 'FeatureCollection',
@@ -79,7 +83,7 @@ def get_geometries(where_sql: str, params: tuple) -> dict[str, Any] | list:
                 ON e.id = l.domain_id
             JOIN model.gis g
                 ON g.entity_id = l.range_id
-            {where_sql} 
+            {where_sql}
             AND l.property_code = 'P53'
               AND (
                   g.geom_point IS NOT NULL
@@ -90,10 +94,12 @@ def get_geometries(where_sql: str, params: tuple) -> dict[str, Any] | list:
     cursor = get_openatlas_cursor()
     cursor.execute(geom_query, params)
     result = cursor.fetchone()
-    return result['geojson'] if result else []
+    return result["geojson"] if result else []
 
 
-def get_class_counts(where_sql: str, params: tuple) -> list[dict[str, Any]]:
+def get_class_counts(
+    where_sql: str, params: tuple[Any, ...]
+) -> list[dict[str, Any]]:
     count_query = f"""
                      SELECT e.openatlas_class_name, COUNT(*) AS count
                      FROM model.entity e
@@ -106,8 +112,8 @@ def get_class_counts(where_sql: str, params: tuple) -> list[dict[str, Any]]:
 
 
 def get_case_study_infos(
-        language: str,
-        preferred_language: str) -> list[dict[str, Any]]:
+    language: str, preferred_language: str
+) -> list[dict[str, Any]]:
     sql = """
     SELECT
         COALESCE(
@@ -118,7 +124,9 @@ def get_case_study_infos(
         COALESCE(
             t.description ->> %(language)s,
             t.description ->> %(preferred_language)s,
-            t.description ->> (SELECT key FROM jsonb_each(t.description) LIMIT 1)
+            t.description ->> (
+                SELECT key FROM jsonb_each(t.description) LIMIT 1
+            )
         ) AS description,
         t.case_study_type_id AS cs_id,
         t.acronym AS acronym
@@ -127,9 +135,9 @@ def get_case_study_infos(
     WHERE
         t.case_study_type_id IS NOT NULL
     """
-    g.cursor.execute(sql, {
-        'language': language,
-        'preferred_language': preferred_language})
+    g.cursor.execute(
+        sql, {"language": language, "preferred_language": preferred_language}
+    )
     return g.cursor.fetchall()
 
 
@@ -141,6 +149,6 @@ def get_case_study_ids(cs_id: int) -> list[int]:
           AND property_code = 'P2';
     """
     cursor = get_openatlas_cursor()
-    cursor.execute(sql, {'cs_id': cs_id})
+    cursor.execute(sql, {"cs_id": cs_id})
     results = cursor.fetchone()
-    return results['ids'] if results else []
+    return results["ids"] if results else []

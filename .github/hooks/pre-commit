@@ -2,6 +2,8 @@
 set -e
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
 if [ -x "$REPO_ROOT/.venv/bin/python" ]; then
   PYTHON="$REPO_ROOT/.venv/bin/python"
 else
@@ -9,3 +11,5 @@ else
 fi
 
 "$PYTHON" "$REPO_ROOT/scripts/check_guardrails.py"
+
+"$REPO_ROOT/.github/hooks/_chain_global_hook.sh" pre-commit "$@"

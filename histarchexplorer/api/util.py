@@ -1,23 +1,26 @@
 import html
 import re
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from flask import g
 from flask_babel import gettext as _
 
-from histarchexplorer.services.admin_files import get_icon_url
+from histarchexplorer.services.admin_files import (
+    get_icon_url as get_icon_url,
+)
 
 
-def split_date_string(date_str: Optional[str]) -> str:
+def split_date_string(date_str: str | None) -> str:
     if not date_str:
         return ""
     date_part = date_str.split("T")[0]
     if date_part.startswith("-"):  # handle BC years manually
         sign, date_part = "-", date_part[1:]
         year, month, day = date_part.split("-")
-        return (f"{sign}{day.zfill(2)}.{month.zfill(2)}."
-                f"{year.lstrip('0') or '0'}")
+        return (
+            f"{sign}{day.zfill(2)}.{month.zfill(2)}.{year.lstrip('0') or '0'}"
+        )
     try:
         return datetime.fromisoformat(date_str).strftime("%d.%m.%Y")
     except ValueError:  # pragma: no cover
@@ -44,121 +47,123 @@ def format_date(date_from: str, date_to: str) -> str:
             year = year_part(clean_from)
             era = _("BC") if bc_from else _("AD")
             return f"{year} {era}"
-        return (f"{year_part(clean_from)} {_('BC') if bc_from else _('AD')} "
-                f"- {year_part(clean_to)} {_('BC') if bc_to else _('AD')}")
+        return (
+            f"{year_part(clean_from)} {_('BC') if bc_from else _('AD')} "
+            f"- {year_part(clean_to)} {_('BC') if bc_to else _('AD')}"
+        )
 
     # Only one side available
-    date = ".".join(s.lstrip("0") for s in
-                    clean_from.split(".")) if date_from else clean_to
+    date = (
+        ".".join(s.lstrip("0") for s in clean_from.split("."))
+        if date_from
+        else clean_to
+    )
     return f"{date} {_('BC') if bc_from else ''}".strip()
 
 
 def get_render_type(mime_type: str) -> str:
     match mime_type:
         case None:
-            render_type = 'unknown'
+            render_type = "unknown"
         case "model/gltf-binary" | "model/glb" | "model/gltf+json":
-            render_type = '3d_model'
+            render_type = "3d_model"
         case "image/webp":
-            render_type = 'webp'
+            render_type = "webp"
         case "application/pdf":
-            render_type = 'pdf'
-        case 'image/svg+xml':
-            render_type = 'svg'
+            render_type = "pdf"
+        case "image/svg+xml":
+            render_type = "svg"
         case _ if mime_type.startswith("video/"):
-            render_type = 'video'
+            render_type = "video"
         case _ if mime_type.startswith("image/"):
-            render_type = 'image'
+            render_type = "image"
         case _:
-            render_type = 'unknown'
+            render_type = "unknown"
     return render_type
 
 
 def get_divisions(
-        id_: int,
-        type_hierarchy: list[dict[str, str]]) -> dict[str, str]:
+    id_: int, type_hierarchy: list[dict[str, str]]
+) -> dict[str, str]:
     type_ids_to_check = {id_} | {
-        int(t['identifier'].rsplit('/', 1)[-1]) for t in type_hierarchy}
+        int(t["identifier"].rsplit("/", 1)[-1]) for t in type_hierarchy
+    }
 
     type_divisions_source = None
-    if (hasattr(g, 'settings') and g.settings
-            and hasattr(g.settings, 'type_divisions')):
+    if (
+        hasattr(g, "settings")
+        and g.settings
+        and hasattr(g.settings, "type_divisions")
+    ):
         type_divisions_source = g.settings.type_divisions
-    elif hasattr(g, 'type_divisions') and g.type_divisions:
+    elif hasattr(g, "type_divisions") and g.type_divisions:
         first_val = next(iter(g.type_divisions.values()), None)
-        if isinstance(first_val, dict) and 'ids' in first_val:
+        if isinstance(first_val, dict) and "ids" in first_val:
             type_divisions_source = g.type_divisions
 
     if type_divisions_source:
         for label, data in type_divisions_source.items():
-            configured_ids = set(data.get('ids', []))
+            configured_ids = set(data.get("ids", []))
             if not type_ids_to_check.isdisjoint(configured_ids):
-                icon_type = data.get('icon_type')
-                icon_value = data.get('icon_value')
+                icon_type = data.get("icon_type")
+                icon_value = data.get("icon_value")
 
-                if icon_type in ('icon', 'img') and icon_value:
+                if icon_type in ("icon", "img") and icon_value:
                     url = get_icon_url(icon_value)
-                    return {
-                        'label': label,
-                        'icon_url': url,
-                        'iconUrl': url}
-                elif icon_type in ('bootstrap', 'css') and icon_value:
+                    return {"label": label, "icon_url": url, "iconUrl": url}
+                elif icon_type in ("bootstrap", "css") and icon_value:
                     css_class = icon_value
-                    if (not icon_value.startswith('bi ')
-                            and not icon_value.split(' ').count('bi')):
+                    if not icon_value.startswith(
+                        "bi "
+                    ) and not icon_value.split(" ").count("bi"):
                         css_class = f"bi {icon_value}"
                     safe_css = html.escape(css_class, quote=True)
                     icon_html = f'<i class="{safe_css}"></i>'
-                    return {
-                        'label': label,
-                        'icon': icon_html}
-                return {
-                    'label': label,
-                    'icon': '<i class="bi bi-box"></i>'}
+                    return {"label": label, "icon": icon_html}
+                return {"label": label, "icon": '<i class="bi bi-box"></i>'}
     else:
-        if hasattr(g, 'type_divisions') and g.type_divisions:
+        if hasattr(g, "type_divisions") and g.type_divisions:
             for check_id in [id_] + [
-                int(t['identifier'].rsplit('/', 1)[-1])
-                for t in type_hierarchy
+                int(t["identifier"].rsplit("/", 1)[-1]) for t in type_hierarchy
             ]:
                 if check_id in g.type_divisions:
                     div = g.type_divisions[check_id]
-                    icon_html = div.get('icon', '')
-                    if '<img' in icon_html:
+                    icon_html = div.get("icon", "")
+                    if "<img" in icon_html:
                         src_match = re.search(r'src="([^"]+)"', icon_html)
                         icon_url = src_match.group(1) if src_match else ""
                         return {
-                            'label': div['label'],
-                            'icon': icon_html,
-                            'icon_url': icon_url,
-                            'iconUrl': icon_url}
+                            "label": div["label"],
+                            "icon": icon_html,
+                            "icon_url": icon_url,
+                            "iconUrl": icon_url,
+                        }
                     else:
                         return {
-                            'label': div['label'],
-                            'icon': icon_html or '<i class="bi bi-box"></i>'}
+                            "label": div["label"],
+                            "icon": icon_html or '<i class="bi bi-box"></i>',
+                        }
 
-    return {'label': _('other'), 'icon': '<i class="bi bi-boxes"></i>'}
+    return {"label": _("other"), "icon": '<i class="bi bi-boxes"></i>'}
 
 
 def get_description_translated(description: str) -> None | dict[str, str]:
     if not description:
         return None
 
-    matches = re.findall(r'##(\w+)_##(.*?)##_\1##', description, re.DOTALL)
+    matches = re.findall(r"##(\w+)_##(.*?)##_\1##", description, re.DOTALL)
     if matches:
         lang_dict = {lang: text.strip() for lang, text in matches}
-        if 'de' not in lang_dict and 'en' in lang_dict:
-            lang_dict['de'] = lang_dict['en']
+        if "de" not in lang_dict and "en" in lang_dict:
+            lang_dict["de"] = lang_dict["en"]
 
         return lang_dict
-    parts = description.split('##German')
+    parts = description.split("##German")
     if len(parts) > 1:
-        return {
-            'en': parts[0].strip(),
-            'de': parts[1].strip()}
+        return {"en": parts[0].strip(), "de": parts[1].strip()}
 
     fallback_text = description.strip()
-    return {'en': fallback_text, 'de': fallback_text}
+    return {"en": fallback_text, "de": fallback_text}
 
 
 def to_camel_case(snake_str: str) -> str:
@@ -173,6 +178,6 @@ def dict_to_camel_case(data: Any) -> Any:
         return [dict_to_camel_case(i) for i in data]
     if isinstance(data, dict):
         return {
-            to_camel_case(k): dict_to_camel_case(v)
-            for k, v in data.items()}
+            to_camel_case(k): dict_to_camel_case(v) for k, v in data.items()
+        }
     return data

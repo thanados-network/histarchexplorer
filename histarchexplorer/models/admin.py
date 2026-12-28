@@ -148,11 +148,11 @@ class Admin:
 
     @staticmethod
     def delete_map(map_id: int) -> None:
-        return delete_map(map_id)
+        delete_map(map_id)
 
     @staticmethod
     def update_map(data: dict[str, str]) -> None:
-        return update_map(data)
+        update_map(data)
 
     @staticmethod
     def add_entry(data: Mapping[str, Any]) -> int:
@@ -160,19 +160,19 @@ class Admin:
 
     @staticmethod
     def edit_entry(data: Mapping[str, Any]) -> None:
-        return update_config_entry(data)
+        update_config_entry(data)
 
     @staticmethod
     def add_link(data: dict[str, Any]) -> None:
-        return add_link(data)
+        add_link(data)
 
     @staticmethod
     def delete_link(id_: int) -> None:
-        return delete_link(id_)
+        delete_link(id_)
 
     @staticmethod
     def update_sort_order(table: str, params: list[dict[str, int]]) -> None:
-        return update_sort_order(table, params)
+        update_sort_order(table, params)
 
     @staticmethod
     def check_sortorder() -> int:
