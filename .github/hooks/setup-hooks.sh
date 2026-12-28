@@ -19,7 +19,7 @@ HOOK_DEST_DIR="$REPO_ROOT/.git/hooks"
 echo "🔧 Installing Git hooks from $HOOK_SRC_DIR to $HOOK_DEST_DIR"
 
 # List of hooks you want to install
-HOOKS=("post-checkout" "post-merge")
+HOOKS=("post-checkout" "post-merge" "pre-commit")
 
 for hook in "${HOOKS[@]}"; do
   SRC="$HOOK_SRC_DIR/$hook"

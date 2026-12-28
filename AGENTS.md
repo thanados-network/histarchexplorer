@@ -3,23 +3,20 @@
 ## Stack & Commands
 - **Backend**: Flask (Python 3.13+), PostgreSQL 17+ (PostGIS), Redis, libsass
 - **Frontend**: Vanilla JS (ES6+), Bootstrap 5, Leaflet/MapLibre
-- **Deps**: `uv sync --group dev` or system `apt` packages
+- **Deps**: `uv sync --group dev` (Python), `npm --prefix histarchexplorer/static install` (assets/ESLint)
 - **DB Init**: `install/reset.sql`
 - **Translations**: `./histarchexplorer/translate.sh`
-- **Tests**: `pytest` (Coverage: `pytest --cov=histarchexplorer`, skip slow: `pytest -m "not slow"`)
+- **Tests**: `pytest` (coverage: `pytest --cov=histarchexplorer`, skip slow: `pytest -m "not slow"`)
+- **Python Checks**: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy histarchexplorer install/upgrade.py tests`
+- **JS Lint**: `npm --prefix histarchexplorer/static run lint`
+- **Guardrails**: `uv run python scripts/check_guardrails.py` (add `--strict-scripts` to fail on legacy inline `<script>` warnings)
 
-## Testing & Database Rules (Strict)
-- **External APIs**: Calls to external services (e.g., `thanados.openatlas.eu`) MUST be mocked (see `tests/conftest.py`).
-- **DB Upgrades**: Every schema/data change requires a migration script in `install/upgrade/` (e.g., `0.5.0.sql`).
-- **No Transaction Keywords**: Never write `BEGIN`, `COMMIT`, or `ROLLBACK` inside `install/upgrade/*.sql` files. The upgrade runner wraps files in transactions automatically.
+## Architecture Notes
+- **DB Upgrades**: Every schema/data change requires a migration script in `install/upgrade/` (e.g., `0.5.0.sql`). The upgrade runner wraps each file in a transaction automatically.
+- **Jinja2 vs. JS Boundary**: Keep inline `<script>` tags in Jinja2 templates strictly for view initialization or config bootstrapping (prefer HTML5 `data-*` attributes or `<script type="application/json">`). Put behavior and logic in external `.js` files under `histarchexplorer/static/js/`.
+- **External Network in Tests**: `tests/conftest.py` mocks `requests.get` and blocks non-loopback sockets by default; mock any other external API calls explicitly.
 
-## Non-Standard Code & Architecture Rules
-- **Line Length**: Python max **79 chars**; HTML/JS/SCSS max **120 chars**.
-- **Closing Brackets (Quirk)**: Place closing `]` or `)` on the **same line** as the last element (do NOT use Black-style trailing closing brackets on a new line):
-  ```python
-  def apply_migration(
-      cursor: Any,
-      filepath: Path,
-      version: str) -> None:
-Jinja2 vs. JS: Inline <script> in Jinja2 is ONLY allowed for view initialization or config bootstrapping. Pass simple values via HTML5 data-* attributes; put logic into external .js files.
-
+## Tooling & Enforcement
+- `pyproject.toml`: Ruff lint/format (standard `ruff format`, 79-char line length, Python 3.13+) and mypy configuration, plus `dev` dependency group.
+- `eslint.config.mjs`: ESLint v9 flat config for external ES6+ browser scripts in `histarchexplorer/static/js/` (120-char line length, vendor globals excluded from `no-undef`).
+- `scripts/check_guardrails.py`: Rejects top-level SQL transaction keywords in `install/upgrade/*.sql` and flags non-bootstrap inline `<script>` logic in templates. Wired into `.github/hooks/pre-commit` via `.github/hooks/setup-hooks.sh`.

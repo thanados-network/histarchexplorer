@@ -1,0 +1,11 @@
+#!/bin/bash
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+if [ -x "$REPO_ROOT/.venv/bin/python" ]; then
+  PYTHON="$REPO_ROOT/.venv/bin/python"
+else
+  PYTHON="python3"
+fi
+
+"$PYTHON" "$REPO_ROOT/scripts/check_guardrails.py"
