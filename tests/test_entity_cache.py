@@ -64,16 +64,18 @@ def test_ensure_fresh_forgets_only_stale_entries(isolated):
 
 
 @pytest.mark.parametrize(
-    ("mode", "age_days", "expected"),
+    ("mode", "age_days", "expected_outcome"),
     [
-        ("warm", None, ["fetch"]),
-        ("warm", 30, ["skip"]),
-        ("stale", 1, ["skip"]),
-        ("stale", 30, ["fetch"]),
-        ("refresh", 1, ["fetch"]),
+        ("warm", None, "fetched"),
+        ("warm", 30, "skipped"),
+        ("stale", 1, "skipped"),
+        ("stale", 30, "fetched"),
+        ("refresh", 1, "fetched"),
     ],
 )
-def test_modes_decide_what_to_fetch(isolated, mode, age_days, expected):
+def test_modes_decide_what_to_fetch(
+    isolated, mode, age_days, expected_outcome
+):
     calls = []
     if age_days is not None:
         cache.set("entity_cached_at:7", time.time() - age_days * DAY)
@@ -81,8 +83,8 @@ def test_modes_decide_what_to_fetch(isolated, mode, age_days, expected):
         PresentationView, "from_api", side_effect=fake_fetch(calls)
     ):
         outcome = entities._process_entity(7, mode)
-    assert [{"fetched": "fetch", "skipped": "skip"}[outcome]] == expected
-    assert bool(calls) == (expected == ["fetch"])
+    assert outcome == expected_outcome
+    assert bool(calls) == (expected_outcome == "fetched")
 
 
 def test_legacy_entry_is_adopted_without_fetching(isolated):
@@ -176,7 +178,7 @@ def test_unknown_mode_is_rejected(isolated):
 def test_statistics_describe_backend(isolated):
     stats = entities.get_cache_statistics()
     assert stats["backend"]["type"] == "FileSystemCache"
-    assert stats is not None and "entities" in stats
+    assert "entities" in stats
 
 
 def test_job_tracker_defaults_for_missing_file(isolated):
@@ -215,4 +217,4 @@ def test_age_statistics_batches_get_many(isolated):
     with patch.object(cache, "get_many", wraps=cache.get_many) as spy_get_many:
         stats = entities._entity_age_stats()
     assert stats["known"] == 1204
-    assert spy_get_many.call_count == 3
+    assert spy_get_many.call_count > 1

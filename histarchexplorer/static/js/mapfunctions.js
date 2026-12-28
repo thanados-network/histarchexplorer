@@ -13,9 +13,10 @@ function addSkybox(map) {
 }
 
 function addTerrain(map) {
+    const maptilerKey = encodeURIComponent(window.maptilerApiKey || '');
     const terrainUrl =
         'https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json' +
-        '?key=E7Jrgaazm79UlTuEI5f5';
+        `?key=${maptilerKey}`;
 
     // Nur EINE Quelle für beides registrieren
     map.addSource('sharedTerrainSource', {

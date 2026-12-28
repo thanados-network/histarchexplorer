@@ -20,8 +20,9 @@ async function initializeClusteredMap(mapElementId, styleUrl) {
   if (loader) loader.classList.remove('d-none');
 
   try {
+    const maptilerKey = encodeURIComponent(window.maptilerApiKey || '');
     const defaultStyle =
-      'https://api.maptiler.com/maps/bright/style.json?key=E7Jrgaazm79UlTuEI5f5';
+      `https://api.maptiler.com/maps/bright/style.json?key=${maptilerKey}`;
     const finalStyle = (styleUrl || '').trim() || defaultStyle;
     landingMap = new maplibregl.Map({
       container: mapElementId,

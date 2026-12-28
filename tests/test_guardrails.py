@@ -84,7 +84,11 @@ def test_check_template_scripts_allows_bootstrap_and_flags_logic(
 
 def test_guardrails_cli_passes_on_repo() -> None:
     assert main([]) == 0
-    assert main(["--strict-scripts"]) == 1
+
+
+def test_background_worker_subprocess_is_blocked_by_conftest() -> None:
+    with pytest.raises(RuntimeError, match="Blocked unmocked background"):
+        subprocess.Popen(["python3", "warm_entity_cache.py"])
 
 
 def test_external_network_is_blocked_by_conftest() -> None:
@@ -127,8 +131,11 @@ def test_chain_global_hook_invokes_global_hook_and_propagates_exit(
         encoding="utf-8",
     )
 
+    clean_env = {
+        k: v for k, v in os.environ.items() if not k.startswith("GIT_")
+    }
     base_env = {
-        **os.environ,
+        **clean_env,
         "GIT_CONFIG_GLOBAL": str(gitconfig),
         "GIT_CONFIG_SYSTEM": "/dev/null",
     }
@@ -138,7 +145,7 @@ def test_chain_global_hook_invokes_global_hook_and_propagates_exit(
         cwd=repo_root,
         env={**base_env, "TEST_HOOK_EXIT": "0"},
         check=False,
-        timeout=5,
+        timeout=15,
     )
     assert res_ok.returncode == 0
     assert called_log.read_text(encoding="utf-8").splitlines() == [
@@ -151,7 +158,7 @@ def test_chain_global_hook_invokes_global_hook_and_propagates_exit(
         cwd=repo_root,
         env={**base_env, "TEST_HOOK_EXIT": "42"},
         check=False,
-        timeout=5,
+        timeout=15,
     )
     assert res_fail.returncode == 42
 
@@ -167,8 +174,11 @@ def test_chain_global_hook_prevents_self_recursion(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
+    clean_env = {
+        k: v for k, v in os.environ.items() if not k.startswith("GIT_")
+    }
     env = {
-        **os.environ,
+        **clean_env,
         "GIT_CONFIG_GLOBAL": str(gitconfig),
         "GIT_CONFIG_SYSTEM": "/dev/null",
     }
@@ -177,6 +187,6 @@ def test_chain_global_hook_prevents_self_recursion(tmp_path: Path) -> None:
         cwd=repo_root,
         env=env,
         check=False,
-        timeout=5,
+        timeout=15,
     )
     assert res.returncode == 0

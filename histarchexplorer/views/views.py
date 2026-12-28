@@ -132,7 +132,7 @@ def set_language(language: str | None = None) -> ResponseValue:
     user back to the previous page.
     """
     session["language"] = language
-    return redirect(request.referrer)
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/type-tree")

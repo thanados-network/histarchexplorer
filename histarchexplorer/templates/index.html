@@ -39,7 +39,7 @@
                             {% endif %}
                         </p>
 
-                    {%  if main_project.search %}
+                    {% if g.settings.menu_management.get('search', {}).get('show', True) %}
 
                         <!-- Quick Search Bar -->
                        <div class="row justify-content-center mb-4">

@@ -504,7 +504,7 @@ def test_redis_uses_separate_db_and_owner_checked_operations(
         worker._Coordinator(app)
 
 
-def test_redis_rejected_lease_closes_host_lock(isolated_worker, monkeypatch):
+def test_redis_rejected_lease_closes_host_lock(isolated_worker):
     coordinator = worker._Coordinator(app)
     with (
         patch.object(worker._Coordinator, "acquire", return_value=False),
@@ -517,7 +517,7 @@ def test_redis_rejected_lease_closes_host_lock(isolated_worker, monkeypatch):
     os.close(fd)
 
 
-def test_redis_missing_lease_marks_interrupted(isolated_worker, monkeypatch):
+def test_redis_missing_lease_marks_interrupted(isolated_worker):
     coordinator = MagicMock()
     coordinator.redis = True
     record = dict(worker._empty_status(), state="running", token="dead")
