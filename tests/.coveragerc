@@ -1,6 +1,0 @@
-[run]
-source = histarchexplorer
-
-[report]
-precision = 2
-sort = cover

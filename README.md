@@ -179,7 +179,7 @@ The WSGI entry point is located at `histarchexplorer.wsgi`.
 | `warm_entity_cache.py` | CLI & background worker for prefetching and warming entity cache from OpenAtlas API. | `uv run python warm_entity_cache.py [--mode warm\|stale\|refresh]` |
 | `warm_vocabulary_cache.py` | CLI & background worker for preloading OpenAtlas vocabulary tree and type details. | `uv run python warm_vocabulary_cache.py` |
 | `scripts/check_guardrails.py` | Repository linter preventing SQL transaction keywords in upgrades and inline script logic. | `uv run python scripts/check_guardrails.py [--strict-scripts]` |
-| `tests/run_tests.sh` | Test runner wrapper supporting quick, parallel, full, and batch modes. | `./tests/run_tests.sh [quick\|parallel\|full\|batch]` |
+| `tests/run_tests.sh` | Test runner wrapper supporting quick, parallel, full, cov, and batch modes. | `./tests/run_tests.sh [quick\|parallel\|full\|cov\|batch]` |
 | `npm run dev` *(static)* | Watches SCSS files and recompiles CSS on changes. | `npm --prefix histarchexplorer/static run dev` |
 | `npm run build` *(static)* | Compiles and compresses SCSS into production CSS. | `npm --prefix histarchexplorer/static run build` |
 | `npm run lint` *(static)* | Runs ESLint v9 checks across JavaScript files in `static/js/`. | `npm --prefix histarchexplorer/static run lint` |
@@ -234,9 +234,10 @@ Run all tests including slow integration tests:
 uv run pytest -m ""
 ```
 
-Run tests with test coverage reporting:
+Run tests with test coverage reporting (configuration lives in `pyproject.toml`):
 ```bash
-uv run pytest --cov=histarchexplorer --cov-report=term-missing
+uv run pytest --cov
+uv run pytest -m "" --cov --cov-report=term --cov-report=html
 ```
 
 Use the test runner helper script:
@@ -244,6 +245,7 @@ Use the test runner helper script:
 ./tests/run_tests.sh quick      # Run quick tests excluding slow (default)
 ./tests/run_tests.sh parallel   # Run quick tests in parallel across CPU cores
 ./tests/run_tests.sh full       # Run all tests including slow
+./tests/run_tests.sh cov        # Run all tests with coverage and HTML report (htmlcov/)
 ./tests/run_tests.sh batch      # Run test files sequentially in batches
 ```
 

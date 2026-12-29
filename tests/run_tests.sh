@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Script to run tests in batches to avoid timeouts
-# Usage: ./tests/run_tests.sh [quick|parallel|full|batch]
+# Usage: ./tests/run_tests.sh [quick|parallel|full|cov|batch]
 
 MODE=${1:-quick}
 
@@ -11,12 +11,17 @@ case $MODE in
     uv run pytest -m "not slow"
     ;;
   parallel)
+    # Note: parallel execution may cause database conflicts in some tests.
     echo "Running quick tests in parallel..."
     uv run pytest -m "not slow" -n auto --dist loadfile
     ;;
   full)
     echo "Running all tests..."
     uv run pytest -m ""
+    ;;
+  cov)
+    echo "Running all tests with coverage and HTML report..."
+    uv run pytest -m "" --cov --cov-report=term --cov-report=html
     ;;
   batch)
     echo "Running tests in batches (file by file)..."
@@ -27,7 +32,7 @@ case $MODE in
     ;;
   *)
     echo "Unknown mode: $MODE"
-    echo "Usage: $0 [quick|parallel|full|batch]"
+    echo "Usage: $0 [quick|parallel|full|cov|batch]"
     exit 1
     ;;
 esac

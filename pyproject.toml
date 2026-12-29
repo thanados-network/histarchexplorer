@@ -71,3 +71,34 @@ disallow_untyped_calls = false
 disallow_incomplete_defs = false
 check_untyped_defs = false
 warn_unused_ignores = false
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = [
+    "-W", "default",
+    "-ra",
+    "-q",
+    "--no-header",
+    "-m", "not slow",
+]
+strict = true
+markers = [
+    "slow: mark test as slow (skipped by default)",
+]
+# Parallel runs (`-n auto --dist loadfile`) may cause DB conflicts in tests
+# that reset tng_test. Coverage is configured below; run with `--cov`
+# (and `--cov-report=html`) or `./tests/run_tests.sh cov`.
+
+[tool.coverage.run]
+source = ["histarchexplorer"]
+
+[tool.coverage.report]
+precision = 2
+sort = "cover"
+show_missing = true
+skip_empty = true
+
+[tool.coverage.html]
+directory = "htmlcov"
