@@ -79,12 +79,9 @@ def get_geometries(
                 )
             ) AS geojson
             FROM model.entity e
-            JOIN model.link l
-                ON e.id = l.domain_id
             JOIN model.gis g
-                ON g.entity_id = l.range_id
+                ON g.entity_id = e.id
             {where_sql}
-            AND l.property_code = 'P53'
               AND (
                   g.geom_point IS NOT NULL
                   OR g.geom_polygon IS NOT NULL

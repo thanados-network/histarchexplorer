@@ -640,9 +640,7 @@ def get_landing_sites_geojson(
             FROM model.entity e
             JOIN model.link l1 ON l1.domain_id = e.id
                 AND l1.property_code = 'P2'
-            JOIN model.link lg ON lg.domain_id = e.id
-                AND lg.property_code = 'P53'
-            JOIN model.gis g ON g.entity_id = lg.range_id
+            JOIN model.gis g ON g.entity_id = e.id
             WHERE l1.range_id IN %s
               AND e.openatlas_class_name = 'place'
               AND (g.geom_point IS NOT NULL OR g.geom_polygon IS NOT NULL)
