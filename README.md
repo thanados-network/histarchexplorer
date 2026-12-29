@@ -4,267 +4,355 @@
 [![Flask](https://img.shields.io/badge/Flask-3.1+-green.svg)](https://flask.palletsprojects.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Histarchexplorer is a modern presentation application built for
-[OpenAtlas](https://openatlas.eu). It transforms structured historical,
-archaeological, and cultural heritage data into rich visualizations
-using Vanilla JS, Bootstrap 5, and MapLibre.
+Histarchexplorer (The Next Generation frontend for OpenAtlas) is a modern presentation web application built for
+[OpenAtlas](https://openatlas.eu) and the [THANADOS](https://thanados.net) project. It transforms structured historical,
+archaeological, spatial, and cultural heritage data into rich, interactive visualizations.
 
-- 🗺️ **Map Layers** – interactive visualization of sites and findings.
-- ⏳ **Event Timelines** – trace historical developments over time.
-- 👥 **Person Networks** – explore connections between historical actors.
-- 🏺 **Archaeological Catalogues** – browse finds and excavation subunits.
-
----
-
-## ⚙️ Requirements
-
-Histarchexplorer is developed for **Debian 13**.
-
-- **Stack**: Flask (Python 3.13+), PostgreSQL (17+) + PostGIS, Redis
-- **Tooling**: `uv` (exclusively supported), `Node.js` (for frontend)
-- **Deployment**: Apache2 + `mod_wsgi`
+- 🗺️ **Interactive Map Layers** – spatial visualization of archaeological sites, findspots, and custom GIS layers using MapLibre GL and Leaflet.
+- ⏳ **Event Timelines & Dynamics** – explore historical developments, periods, and temporal spans.
+- 👥 **Actor & Network Exploration** – analyze connections between historical actors, persons, and institutions.
+- 🏺 **Archaeological Catalogues & Subunits** – browse stratified finds, stratigraphic units, graves, and excavation structures.
+- 🏛️ **3D Model & IIIF Viewers** – integrated 3D artifact rendering (`@google/model-viewer`) and IIIF image viewing (`Mirador`).
+- 📚 **OpenAtlas Vocabulary Viewer** – embedded tree and hierarchical viewer for controlled vocabularies and taxonomies.
 
 ---
 
-## 🔧 Installation
+## ⚙️ Requirements & Stack
 
-We exclusively use **`uv`** for Python dependency management.
+Histarchexplorer is developed and tested for **Debian 13 (Trixie)** / Linux environments.
+
+### Technology Stack
+- **Backend**: Python 3.13+, Flask 3.1+, Flask-Login, Flask-Babel, Flask-WTF, Flask-Caching, psycopg2, Pydantic, libsass
+- **Database**: PostgreSQL 17+ with PostGIS extension
+- **Caching**: Redis 7+ (with automatic fallback to `FileSystemCache` in development)
+- **Frontend**: Vanilla JavaScript (ES6+), Bootstrap 5, Bootstrap Icons, MapLibre GL, OpenAtlas Vocabulary Viewer, SCSS / Dart Sass
+- **Package Managers**:
+  - Python: **`uv`** (exclusively supported for dependency management and virtual environments)
+  - Frontend: **`npm`** (asset management, compilation, and ESLint)
+- **Deployment**: Apache2 with `libapache2-mod-wsgi-py3` or WSGI server (e.g. Gunicorn/uWSGI)
+
+---
+
+## 🔧 Installation & Setup
 
 ### 1. System Dependencies
+
+On Debian/Ubuntu-based systems:
 
 ```bash
 sudo apt update && sudo apt install -y \
     apache2 libapache2-mod-wsgi-py3 \
-    postgresql redis-server libpq-dev \
-    gettext npm curl
+    postgresql postgresql-contrib postgis \
+    redis-server libpq-dev \
+    gettext npm curl git
 ```
 
-### 2. Setup `uv` & Project
+### 2. Install `uv` & Project Dependencies
 
 ```bash
-# Install uv if not already present
+# Install uv (if not already installed)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Clone and install dependencies
+# Clone repository
 git clone https://github.com/thanados-network/histarchexplorer.git
 cd histarchexplorer
+
+# Install Python dependencies (including development tools)
 uv sync --group dev
 ```
 
-### 3. Database Initialization
-
-The project uses a dedicated reset script for database setup.
+### 3. Frontend Assets & Git Hooks
 
 ```bash
-# Ensure the openatlas user exists
-sudo -u postgres createuser openatlas
+# Install npm packages and build CSS assets from SCSS
+npm --prefix histarchexplorer/static install
+npm --prefix histarchexplorer/static run build
 
-# Initialize database (creates tng_relic db and tng schema)
+# Configure repository pre-commit hooks (runs check_guardrails.py)
+bash .github/hooks/setup-hooks.sh
+```
+
+### 4. Database Setup
+
+```bash
+# Ensure the PostgreSQL user 'openatlas' exists
+sudo -u postgres createuser -s openatlas
+
+# Initialize database schema and base configuration (creates tng database and schema)
 sudo -u postgres psql -f install/reset.sql
 ```
 
-### 3b. Database Upgrades
+### 5. Database Upgrades (Migrations)
 
-The database schema and data updates are managed incrementally using semantic versioned SQL files located under
-`install/upgrade/` (e.g., `install/upgrade/0.4.0.sql`).
+Incremental schema and data updates are managed through SQL migration scripts in `install/upgrade/` (e.g., `install/upgrade/0.4.0.sql`, `install/upgrade/0.6.0.sql`).
 
-To apply pending migrations, execute:
+Apply all pending database migrations:
 ```bash
 uv run python install/upgrade.py
 ```
 
-This utility will:
-1. Automatically create the `tng.schema_migrations` tracking table if it does not exist.
-2. Scan the `install/upgrade/` directory for SQL files matching `[0-9]*.[0-9]*.[0-9]*.sql`.
-3. Filter out migrations that have already been applied.
-4. Execute pending migrations sequentially in semantic version order inside isolated transaction blocks.
+The upgrade runner automatically:
+1. Ensures the `tng.schema_migrations` tracking table exists.
+2. Identifies unapplied SQL scripts in `install/upgrade/` matching semantic version patterns (`X.Y.Z.sql`).
+3. Executes pending migrations in version order inside isolated transaction blocks.
+4. Refreshes system caches upon completion.
 
-#### Writing New Upgrades
-When introducing schema or data changes:
-1. Create a new SQL script in `install/upgrade/` named after the target version (e.g., `install/upgrade/0.5.0.sql`).
-2. Do not include transaction control statements (`BEGIN`, `COMMIT`, `ROLLBACK`) since the upgrade runner automatically
-   runs each file inside its own transaction block.
+> **Note**: When writing new upgrades under `install/upgrade/`, do not include transaction control statements (`BEGIN`, `COMMIT`, `ROLLBACK`) since the upgrade runner wraps each migration in a transaction automatically.
 
-### 4. Configuration
+### 6. Configuration
+
+Create your instance configuration by copying the production example:
 
 ```bash
 cp instance/example_production.py instance/production.py
-# Edit instance/production.py with your database credentials
 ```
 
-### 5. Frontend & Translations
+Edit `instance/production.py` with your database credentials, API keys, and settings:
+
+```python
+DATABASE_NAME = 'tng'
+DATABASE_USER = 'openatlas'
+DATABASE_PASS = 'YOUR_SECURE_PASSWORD'
+DATABASE_HOST = 'localhost'
+DATABASE_PORT = 5432
+
+# MapTiler API Key (https://cloud.maptiler.com/account/keys/)
+MAPTILER_API_KEY = 'YOUR_MAPTILER_API_KEY'
+
+# OpenAtlas API Configuration
+API_URL = 'https://thanados.openatlas.eu/api/'
+API_TOKEN = ''  # Optional bearer token for restricted endpoints
+```
+
+### 7. Compile Translations
+
+Compile message catalogs for multi-language support (de, en, hu, cs, sl, sr):
 
 ```bash
-# Compile message catalogs
 uv run ./histarchexplorer/translate.sh
-
-# Build frontend assets
-cd histarchexplorer/static
-npm install && npm run build
-cd ../..
-```
-
-### 6. Apache Deployment
-
-```bash
-sudo cp install/example_apache_uv.conf \
-    /etc/apache2/sites-available/histarchexplorer.conf
-sudo a2ensite histarchexplorer && sudo systemctl reload apache2
 ```
 
 ---
 
-## 🧪 Development & Testing
+## 🚀 Running the Application
+
+### Development Server
+
+To launch the local Flask development server:
+
+```bash
+uv run python runserver.py
+```
+The application will be accessible at `http://127.0.0.1:5001`.
+
+During frontend development, run the SCSS watcher in a separate terminal:
+```bash
+npm --prefix histarchexplorer/static run dev
+```
+
+### Production Deployment (Apache2 + `mod_wsgi`)
+
+1. Copy the provided Apache configuration template:
+   ```bash
+   sudo cp install/example_apache_uv.conf /etc/apache2/sites-available/histarchexplorer.conf
+   ```
+2. Adjust paths, `ServerName`, and permissions in `/etc/apache2/sites-available/histarchexplorer.conf`.
+3. Enable site and restart Apache:
+   ```bash
+   sudo a2ensite histarchexplorer
+   sudo systemctl reload apache2
+   ```
+
+The WSGI entry point is located at `histarchexplorer.wsgi`.
+
+---
+
+## 📜 Entry Points & Scripts
+
+| Script / Entry Point | Description | Usage |
+| :--- | :--- | :--- |
+| `runserver.py` | Local development server entry point (port `5001`, debug mode). | `uv run python runserver.py` |
+| `histarchexplorer.wsgi` | WSGI application entry point for Apache `mod_wsgi` / Gunicorn / uWSGI. | Referenced in web server configuration |
+| `install/upgrade.py` | Database migration runner for incremental SQL upgrades in `install/upgrade/`. | `uv run python install/upgrade.py` |
+| `install/reset.sql` | SQL script to recreate database structure and baseline config from scratch. | `sudo -u postgres psql -f install/reset.sql` |
+| `histarchexplorer/translate.sh` | Extracts, updates, and compiles Gettext translations (`.po` / `.mo`). | `uv run ./histarchexplorer/translate.sh` |
+| `warm_entity_cache.py` | CLI & background worker for prefetching and warming entity cache from OpenAtlas API. | `uv run python warm_entity_cache.py [--mode warm\|stale\|refresh]` |
+| `warm_vocabulary_cache.py` | CLI & background worker for preloading OpenAtlas vocabulary tree and type details. | `uv run python warm_vocabulary_cache.py` |
+| `scripts/check_guardrails.py` | Repository linter preventing SQL transaction keywords in upgrades and inline script logic. | `uv run python scripts/check_guardrails.py [--strict-scripts]` |
+| `tests/run_tests.sh` | Test runner wrapper supporting quick, parallel, full, and batch modes. | `./tests/run_tests.sh [quick\|parallel\|full\|batch]` |
+| `npm run dev` *(static)* | Watches SCSS files and recompiles CSS on changes. | `npm --prefix histarchexplorer/static run dev` |
+| `npm run build` *(static)* | Compiles and compresses SCSS into production CSS. | `npm --prefix histarchexplorer/static run build` |
+| `npm run lint` *(static)* | Runs ESLint v9 checks across JavaScript files in `static/js/`. | `npm --prefix histarchexplorer/static run lint` |
+
+---
+
+## 🔐 Environment Variables & Configuration
+
+Configuration is loaded sequentially:
+1. `config/default.py` (Default values and application constants)
+2. `config/admin_fields.py` (Admin panel field schemas)
+3. `instance/production.py` (Local overrides; gitignored)
+
+### Key Variables & Settings
+
+| Variable / Setting | Source | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `SECRET_KEY` | Env var / `instance/production.py` | Auto-generated in `instance/.secret_key` | Secret key for session signing and CSRF tokens. |
+| `MAPTILER_API_KEY` | Env var `MAPTILER_API_KEY` / config | `''` | API key for MapTiler base maps. Map views will fail with 403 if omitted. |
+| `DATABASE_NAME` | Config | `'tng'` | PostgreSQL database name. |
+| `DATABASE_USER` | Config | `'openatlas'` | PostgreSQL username. |
+| `DATABASE_PASS` | Config | `'CHANGE ME'` | PostgreSQL password. |
+| `DATABASE_HOST` | Config | `'localhost'` | PostgreSQL host. |
+| `DATABASE_PORT` | Config | `5432` | PostgreSQL port. |
+| `OPENATLAS_DATABASE_NAME` | Config | `'openatlas_thanados'` | Optional direct OpenAtlas database reference. |
+| `API_URL` | Config | `'https://thanados.openatlas.eu/api/'` | Upstream OpenAtlas REST API endpoint. |
+| `API_TOKEN` | Config | `''` | Bearer token for authenticated OpenAtlas API requests. |
+| `API_PROXY` | Config | `''` | Optional HTTP/HTTPS proxy for outgoing API requests. |
+| `PUBLIC_BASE_URL` | Config | `''` | Public site URL (e.g. `http://127.0.0.1:5000`), used when caching models with absolute links. |
+| `CACHE_TYPE` | Config | Auto (`RedisCache` / `FileSystemCache`) | Cache backend; defaults to Redis if reachable on `127.0.0.1:6379`, else filesystem fallback. |
+| `CACHE_REDIS_URL` | Config | `'redis://127.0.0.1:6379/0'` | Redis connection URL for application cache. |
+| `CACHE_DEFAULT_TIMEOUT` | Config | `1209600` (14 days) | Default cache time-to-live in seconds. |
+| `ENTITY_CACHE_MAX_AGE_DAYS`| Config | `7` | Maximum age in days before an entity is considered stale and refetched. |
+| `VOCABULARY_REFRESH_DIR` | Config | `'instance/vocabulary-refresh'` | Directory for vocabulary refresh coordination locks. |
+| `VOCABULARY_REFRESH_REDIS_DB`| Config | Cache Redis DB + 1 | Dedicated Redis database index for vocabulary preload coordination. |
+| `SESSION_COOKIE_SECURE` | Config | `True` (unless DEBUG/TESTING) | Enforce HTTPS-only session cookies. |
+| `MAX_CONTENT_LENGTH` | Config | `52428800` (50 MB) | Maximum permitted request payload size for uploads. |
+
+---
+
+## 🧪 Development, Testing & Code Quality
 
 ### Running Tests
-Use `pytest` via `uv` to ensure the correct environment. By default, slow tests are excluded:
+
+Run the test suite using `pytest` via `uv` (slow tests are skipped by default):
 ```bash
 uv run pytest
 ```
 
-To run all tests (including slow ones):
+Run all tests including slow integration tests:
 ```bash
 uv run pytest -m ""
 ```
 
-To run in parallel (faster, but may have database conflicts):
-```bash
-./tests/run_tests.sh parallel
-```
-
-For batch execution (file-by-file) to avoid timeouts in restricted environments:
-```bash
-./tests/run_tests.sh batch
-```
-
-### Coverage Report
+Run tests with test coverage reporting:
 ```bash
 uv run pytest --cov=histarchexplorer --cov-report=term-missing
 ```
 
-### Frontend Watch Mode
-For real-time SCSS compilation during development:
+Use the test runner helper script:
 ```bash
-cd histarchexplorer/static && npm run dev
+./tests/run_tests.sh quick      # Run quick tests excluding slow (default)
+./tests/run_tests.sh parallel   # Run quick tests in parallel across CPU cores
+./tests/run_tests.sh full       # Run all tests including slow
+./tests/run_tests.sh batch      # Run test files sequentially in batches
+```
+
+### Code Formatting & Linting
+
+All codebase modifications must pass Python and JavaScript linting and guardrails:
+
+```bash
+# Python linting and formatting (Ruff)
+uv run ruff check .
+uv run ruff format --check .
+
+# Auto-format Python code
+uv run ruff format .
+
+# Python static type checking (mypy)
+uv run mypy histarchexplorer install/upgrade.py scripts tests
+
+# JavaScript linting (ESLint v9)
+npm --prefix histarchexplorer/static run lint
+
+# Repository guardrail checks
+uv run python scripts/check_guardrails.py --strict-scripts
 ```
 
 ---
 
 ## 📂 Project Structure
 
-- `histarchexplorer/` – Core application, templates, and static assets.
-- `install/` – SQL initialization and deployment configuration examples.
-- `instance/` – Local instance configuration (ignored by version control).
-- `tests/` – Comprehensive test suite.
+```
+histarchexplorer/
+├── config/                     # Application configuration defaults and schemas
+│   ├── admin_fields.py         # Admin panel field definitions
+│   └── default.py              # Base configuration settings
+├── histarchexplorer/           # Core Flask application package
+│   ├── api/                    # OpenAtlas API client, proxy, and data transformers
+│   ├── database/               # Database access functions, models, and query builders
+│   ├── forms/                  # WTForms form classes (login, admin, filters)
+│   ├── models/                 # Domain logic, entity structures, search models
+│   ├── services/               # Caching, background workers, file sync, admin helpers
+│   ├── static/                 # Frontend assets, vendor packages, JS/SCSS
+│   │   ├── css/                # Compiled stylesheet output
+│   │   ├── js/                 # ES6+ JavaScript modules (map, viewers, tables)
+│   │   ├── package.json        # Frontend dependencies and npm scripts
+│   │   └── scss/               # SCSS source stylesheets
+│   ├── templates/              # Jinja2 templates (views, tabs, admin, viewers)
+│   ├── translations/           # Localization message catalogs (PO/MO files)
+│   ├── utils/                  # Helper utilities, sanitization, decorators
+│   ├── views/                  # Flask view blueprints (public, entity, search, admin)
+│   └── translate.sh            # Translation extraction and compilation script
+├── install/                    # Installation scripts, schema SQL, migrations, Apache config
+│   ├── 1_structure.sql         # Base database schema definition
+│   ├── 2_data_model.sql        # Initial data model and seeds
+│   ├── example_apache_uv.conf  # Example Apache2 VirtualHost configuration
+│   ├── reset.sql               # Database reset and reinitialization script
+│   ├── upgrade/                # Versioned migration SQL files (X.Y.Z.sql)
+│   └── upgrade.py              # Database migration runner script
+├── instance/                   # Local instance data (production.py, .secret_key, cache)
+├── scripts/                    # Maintenance and CI check scripts
+│   └── check_guardrails.py     # Linter for SQL migrations and Jinja2 script boundaries
+├── tests/                      # Pytest test suite and test fixtures
+├── uploads/                    # User uploaded assets, images, and custom templates
+├── histarchexplorer.wsgi       # WSGI entry point for production deployment
+├── pyproject.toml              # Python project metadata, dependencies, and tool settings
+├── runserver.py                # Development server launcher
+├── warm_entity_cache.py        # Background worker for entity cache warming
+└── warm_vocabulary_cache.py    # Background worker for vocabulary cache warming
+```
 
-### Vocabulary viewer (0.6.0)
+---
 
-The default `/vocabulary` page embeds the unchanged
-`openatlas-vocabulary-viewer` npm component. The menu-management switch
-controls its navbar visibility, not access to the page or API. Administrators
-and managers configure viewer-only include/exclude type IDs under
-Content → Vocabulary. Content menu management offers Default and Individual
-page types, just like other content pages.
-The Viewer title field sets the widget header through its documented
-`header-title` attribute, independently of the navbar label and page heading.
-An empty title uses the widget's localized default. The title is plain text,
-shared across languages; individual templates may use `settings.vocabulary_title`.
+## 🏛️ Architecture & System Features
 
-The component is installed directly from GitHub. Although `package.json`
-does not name a release, `package-lock.json` pins a specific commit:
-`npm install` normally reuses it and `npm ci` installs that exact revision.
-To pull a newer GitHub revision, run `npm update openatlas-vocabulary-viewer`
-in `histarchexplorer/static`, test the update and commit the updated lockfile.
-Release tags are optional, but useful for managing stable upstream releases.
+### Vocabulary Viewer
 
-The widget uses its standard green palette and borders in a centered,
-responsive Bootstrap container; dark mode adjusts surfaces and text for
-contrast without changing the widget package.
-Empty lists show everything; include retains selected subtrees and ancestors,
-while exclude hides selected subtrees. Only one list may be nonempty.
-Entity visibility settings remain independent. Invalid stored filters fall
-back to the unfiltered vocabulary and are logged.
+The default `/vocabulary` page embeds the `openatlas-vocabulary-viewer` npm component. The menu-management switch controls its navbar visibility, not access to the page or API. Administrators and managers configure viewer-only include/exclude type IDs under **Content → Vocabulary**. Content menu management offers Default and Individual page types, just like other content pages.
 
-Upgrade `install/upgrade/0.6.0.sql` adds the JSONB defaults
-`vocabulary_include_ids = []`, `vocabulary_exclude_ids = []`,
-`vocabulary_title = ""`, and a visible
-`menu_management.vocabulary` entry without replacing existing settings.
-The standard upgrade runner handles transactions; no manual data changes
-are required. Individual renders `uploads/templates/vocabulary.html` using
-the existing custom-template mechanism, falling back to the default widget
-when that file is absent. Existing installations keep the default page type;
-selecting Individual uses the existing menu JSONB setting without a schema
-change or additional migration.
+The Viewer title field sets the widget header through its documented `header-title` attribute, independently of the navbar label and page heading. An empty title uses the widget's localized default. The title is plain text, shared across languages; individual templates may use `settings.vocabulary_title`.
 
-The local `/api/vocabulary/tree` and `/api/vocabulary/<id>` endpoints proxy
-OpenAtlas `/api/1/vocabulary/tree` and `/api/1/vocabulary/<id>`. They use the
-configured API URL, server-side authentication, proxy and shared cache.
-An API URL already ending in `/api/1/` is supported. The global access
-restriction also applies to the viewer and its JSON endpoints. Filters are
-presentation controls, **not** API access restrictions.
+The component is installed directly from GitHub (`github:thanados-network/vocabulary-viewer`). `package-lock.json` pins a specific commit: `npm install` normally reuses it and `npm ci` installs that exact revision. To pull a newer GitHub revision, run `npm update openatlas-vocabulary-viewer` in `histarchexplorer/static`, test the update, and commit the updated lockfile.
 
-**Cache operation:** Refresh system cache starts `warm_vocabulary_cache.py`
-in the background with the application's Python interpreter. This invalidates
-both vocabulary memoize namespaces, reloads the full tree, and fetches every
-unique type detail in all six categories with at most two concurrent requests.
-Viewer filters do not reduce this preload. Transient failures are retried
-with bounded backoff; permanent detail failures are counted without stopping
-the remaining IDs. A failed tree fetch fails the job rather than reporting
-completion. API credentials remain in server configuration, not process args.
+- **Filtering logic**: Empty lists show everything; include retains selected subtrees and ancestors, while exclude hides selected subtrees. Only one list may be nonempty. Entity visibility settings remain independent. Invalid stored filters fall back to the unfiltered vocabulary and are logged.
+- **Custom templates**: Individual page type renders `uploads/templates/vocabulary.html` using the custom-template mechanism, falling back to the default widget when that file is absent.
+- **API Proxy**: The local `/api/vocabulary/tree` and `/api/vocabulary/<id>` endpoints proxy OpenAtlas `/api/1/vocabulary/tree` and `/api/1/vocabulary/<id>`. They use the configured API URL, server-side authentication, proxy, and shared cache. Filters are presentation controls, **not** API access restrictions.
+- **Cache Operation**: Refresh system cache triggers `warm_vocabulary_cache.py` in the background. This invalidates vocabulary memoize namespaces, reloads the full tree, and fetches unique type details with concurrency limits. Transient failures are retried with bounded backoff.
+- **Coordination**: Uses a lifetime host lock and renewable owner lease. `VOCABULARY_REFRESH_DIR` defaults to `instance/vocabulary-refresh` and must be writable by web and worker users. Redis installations additionally use `VOCABULARY_REFRESH_REDIS_DB` (default: application cache DB + 1), which **must be dedicated** and differ from the main cache DB. Manual trigger: `uv run python warm_vocabulary_cache.py`.
 
-The admin cache section shows the latest job state, detail counts and UTC
-timestamps when loaded. A “started” notification is not a completion notice.
-Large vocabularies may take hours and consume substantial cache memory;
-the usual cache backend and data TTL still apply. Failed/missing details
-remain available for an on-demand retry through the proxy. The existing
-entity warmup process is unchanged. Build frontend assets using
-`cd histarchexplorer/static && npm run build` after deployment.
+### Entity Cache & Dashboard
 
-Refresh coordination uses a lifetime host lock and a renewable owner lease,
-so repeated refreshes cannot overlap and terminated jobs are reported as
-interrupted. `VOCABULARY_REFRESH_DIR` defaults to
-`instance/vocabulary-refresh` and must be writable by both web and worker
-users. FileSystemCache installations keep coordination there. Redis
-installations additionally use `VOCABULARY_REFRESH_REDIS_DB` (default:
-application cache DB + 1), which **must be dedicated** and differ from the
-cache DB. Redis credentials require `SELECT` and `EVAL` permissions for that
-database. Global cache clear removes vocabulary data but deliberately leaves
-coordination intact; a running preload can repopulate cleared data. Do not
-clear the coordination database while a worker is running. No queue service
-is required. For an explicit full preload from the configured environment,
-run `uv run python warm_vocabulary_cache.py` from the project root.
+**Admin → Cache options** provides a monitoring dashboard: backend statistics (entries, size, hit rate, lifetime; refreshed every two minutes), age distribution of cached entities, and live progress of entity and vocabulary jobs (`/admin/cache-status` returns the same data as JSON).
 
-### Entity cache and dashboard
-
-Admin → Cache options is a dashboard: backend statistics (entries, size,
-hit rate, lifetime; refreshed every two minutes), the age distribution of
-cached entities and live progress of the entity and vocabulary jobs
-(`/admin/cache-status` returns the same data as JSON).
-
-Each API fetch of an entity stores a timestamp. An entity older than
-`ENTITY_CACHE_MAX_AGE_DAYS` (default 7) is refetched when it is opened. Note
-that `CACHE_DEFAULT_TIMEOUT` (default about 4 days) still expires entries
-earlier; raise it for a longer lifetime. `warm_entity_cache.py` runs detached,
-holds a lock (no parallel runs), uses two workers, retries transient API
-errors and keeps its status. Modes: `warm` (only uncached entities), `stale`
-(additionally entities older than the maximum age) and `refresh` (everything).
-The pause (`ENTITY_WARMUP_DELAY`, default 1 s) applies only after real API
-fetches, so already cached entities are skipped quickly. Entities cached
-before the age tracking existed are adopted by the next run without refetching.
-Set `ENTITY_WARMUP_BASE_URL` to the public site URL (default
-`http://127.0.0.1:5000`), because cached models contain absolute links.
-A weekly cron job keeps the cache fresh, for example:
-`uv run python warm_entity_cache.py --mode stale`.
+- **Age Tracking**: Each API fetch of an entity stores a timestamp. An entity older than `ENTITY_CACHE_MAX_AGE_DAYS` (default 7) is refetched when opened. Note that `CACHE_DEFAULT_TIMEOUT` still expires entries earlier if configured lower.
+- **Background Worker**: `warm_entity_cache.py` runs detached, holds a process lock (preventing parallel runs), uses worker threads, retries transient API errors, and records status.
+  - Modes:
+    - `warm`: fetches only uncached entities.
+    - `stale`: additionally refetches entities older than `ENTITY_CACHE_MAX_AGE_DAYS` (recommended for a weekly cron job).
+    - `refresh`: refetches all entities unconditionally.
+  - Delay: `ENTITY_WARMUP_DELAY` (default 1 s) applies only after real API fetches, skipping cached entities rapidly.
+  - Base URL: `ENTITY_WARMUP_BASE_URL` (or `PUBLIC_BASE_URL`) sets the public site URL for caching absolute model links.
+  - Example cron job: `uv run python warm_entity_cache.py --mode stale`.
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit issues, feature
-requests, or pull requests to improve Histarchexplorer.
+Contributions are welcome! Please ensure all code conforms to project guardrails, passes Ruff formatting, mypy type checks, ESLint, and pytest suites prior to submitting pull requests.
 
 ---
 
 ## 📜 License
 
-This project is released under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
