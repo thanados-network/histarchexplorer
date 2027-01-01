@@ -231,6 +231,10 @@ Tests drop and recreate the database configured by `DATABASE_NAME`. Point
 `instance/testing.py` to a dedicated database name ending in `_test`; test setup
 refuses other names and stops if a SQL script fails.
 
+Schema tests compare fresh installation with reset and migration paths. They
+require PostgreSQL client tools; `pg_dump` must be the same major version as or
+newer than the PostgreSQL server.
+
 Run the test suite using `pytest` via `uv` (slow tests are skipped by default):
 ```bash
 uv run pytest
