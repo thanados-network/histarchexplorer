@@ -1,427 +1,6 @@
---
--- PostgreSQL database dump
---
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
-
+-- Recreate the current schema and restore the RELIC baseline data.
 DROP SCHEMA IF EXISTS tng CASCADE;
-CREATE SCHEMA tng;
-ALTER SCHEMA tng OWNER TO openatlas;
-
---
--- Name: delete_links_on_config_delete(); Type: FUNCTION; Schema: tng; Owner: openatlas
---
-
-CREATE FUNCTION tng.delete_links_on_config_delete() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-        BEGIN
-            DELETE FROM tng.links WHERE domain_id = OLD.id OR range_id =
-            OLD.id;
-            RETURN OLD;
-        END;
-        $$;
-
-
-ALTER FUNCTION tng.delete_links_on_config_delete() OWNER TO openatlas;
-
---
--- Name: getdates(timestamp without time zone, timestamp without time zone, text); Type: FUNCTION; Schema: tng; Owner: openatlas
---
-
-CREATE FUNCTION tng.getdates(first timestamp without time zone, last timestamp without time zone, comment text) RETURNS text
-    LANGUAGE plpgsql
-    AS $$
-        DECLARE
-            return_date TEXT;
-        BEGIN
-            CASE
-                WHEN comment LIKE '-%' THEN
-                    -- Use the comment as a negative year with leading zeros
-                    SELECT TO_CHAR(comment::INTEGER, 'FM000000000') INTO return_date;
-                ELSE
-                    -- Use the date logic
-                    SELECT TO_CHAR(LEAST(first, last), 'FM00000YYYY-MM-DD') INTO return_date;
-                CASE WHEN EXTRACT(YEAR FROM (LEAST(first, last)::DATE)) < 1 THEN SELECT '-' || return_date INTO return_date; ELSE NULL; END CASE;
-            END CASE;
-
-            RETURN return_date;
-        END;
-        $$;
-
-
-ALTER FUNCTION tng.getdates(first timestamp without time zone, last timestamp without time zone, comment text) OWNER TO openatlas;
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: classes; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.classes (
-    id integer NOT NULL,
-    name text
-);
-
-
-ALTER TABLE tng.classes OWNER TO openatlas;
-
---
--- Name: classes_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE tng.classes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME tng.classes_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: entities; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.entities (
-    id integer NOT NULL,
-    name jsonb,
-    description jsonb,
-    address jsonb,
-    class_id integer,
-    email text,
-    orcid_id text,
-    image text,
-    website text,
-    case_study_type_id integer,
-    acronym text,
-    license_id integer
-);
-
-
-ALTER TABLE tng.entities OWNER TO openatlas;
-
---
--- Name: entities_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE tng.entities ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME tng.entities_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: file_licenses; Type: TABLE; Schema: tng; Owner: postgres
---
-
-CREATE TABLE tng.file_licenses (
-    license_id integer,
-    attribution text,
-    file_id integer NOT NULL
-);
-
-
-ALTER TABLE tng.file_licenses OWNER TO postgres;
-
---
--- Name: files; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.files (
-    id integer NOT NULL,
-    type text NOT NULL,
-    filename text NOT NULL,
-    is_default boolean DEFAULT false,
-    is_active boolean DEFAULT true,
-    created timestamp without time zone DEFAULT now()
-);
-
-
-ALTER TABLE tng.files OWNER TO openatlas;
-
---
--- Name: files_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-CREATE SEQUENCE tng.files_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE tng.files_id_seq OWNER TO openatlas;
-
---
--- Name: files_id_seq; Type: SEQUENCE OWNED BY; Schema: tng; Owner: openatlas
---
-
-ALTER SEQUENCE tng.files_id_seq OWNED BY tng.files.id;
-
-
---
--- Name: licenses; Type: TABLE; Schema: tng; Owner: postgres
---
-
-CREATE TABLE tng.licenses (
-    id integer NOT NULL,
-    spdx_id character varying(50) NOT NULL,
-    uri character varying(255) NOT NULL,
-    label character varying(255) NOT NULL,
-    category character varying(20) NOT NULL,
-    CONSTRAINT licenses_category_check CHECK (((category)::text = ANY ((ARRAY['LICENSE'::character varying, 'STATEMENT'::character varying])::text[])))
-);
-
-
-ALTER TABLE tng.licenses OWNER TO postgres;
-
---
--- Name: licenses_id_seq; Type: SEQUENCE; Schema: tng; Owner: postgres
---
-
-CREATE SEQUENCE tng.licenses_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE tng.licenses_id_seq OWNER TO postgres;
-
---
--- Name: licenses_id_seq; Type: SEQUENCE OWNED BY; Schema: tng; Owner: postgres
---
-
-ALTER SEQUENCE tng.licenses_id_seq OWNED BY tng.licenses.id;
-
-
---
--- Name: links; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.links (
-    id integer NOT NULL,
-    domain_id integer,
-    range_id integer,
-    property integer,
-    attribute integer,
-    sortorder integer
-);
-
-
-ALTER TABLE tng.links OWNER TO openatlas;
-
---
--- Name: links_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-CREATE SEQUENCE tng.links_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE tng.links_id_seq OWNER TO openatlas;
-
---
--- Name: links_id_seq; Type: SEQUENCE OWNED BY; Schema: tng; Owner: openatlas
---
-
-ALTER SEQUENCE tng.links_id_seq OWNED BY tng.links.id;
-
-
---
--- Name: links_id_seq1; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE tng.links ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME tng.links_id_seq1
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: maps; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.maps (
-    id integer NOT NULL,
-    name text,
-    display_name text,
-    tilestring text,
-    sortorder integer
-);
-
-
-ALTER TABLE tng.maps OWNER TO openatlas;
-
---
--- Name: maps_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-CREATE SEQUENCE tng.maps_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE tng.maps_id_seq OWNER TO openatlas;
-
---
--- Name: maps_id_seq; Type: SEQUENCE OWNED BY; Schema: tng; Owner: openatlas
---
-
-ALTER SEQUENCE tng.maps_id_seq OWNED BY tng.maps.id;
-
-
---
--- Name: properties; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.properties (
-    id integer NOT NULL,
-    name jsonb,
-    name_inv jsonb,
-    domain_type_id integer,
-    range_type_id integer
-);
-
-
-ALTER TABLE tng.properties OWNER TO openatlas;
-
---
--- Name: properties_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE tng.properties ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME tng.properties_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: settings; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.settings (
-    id integer NOT NULL,
-    index_img text,
-    index_map integer,
-    img_map text,
-    greyscale boolean,
-    shown_classes text[],
-    shown_types text[],
-    hidden_classes text[],
-    hidden_types text[],
-    shown_ids text[],
-    hidden_ids text[],
-    case_study_type_id integer
-);
-
-
-ALTER TABLE tng.settings OWNER TO openatlas;
-
---
--- Name: settings_id_seq; Type: SEQUENCE; Schema: tng; Owner: openatlas
---
-
-CREATE SEQUENCE tng.settings_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE tng.settings_id_seq OWNER TO openatlas;
-
---
--- Name: settings_id_seq; Type: SEQUENCE OWNED BY; Schema: tng; Owner: openatlas
---
-
-ALTER SEQUENCE tng.settings_id_seq OWNED BY tng.settings.id;
-
-
---
--- Name: system_settings; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.system_settings (
-    key text NOT NULL,
-    value jsonb NOT NULL
-);
-
-
-ALTER TABLE tng.system_settings OWNER TO openatlas;
-
---
--- Name: files id; Type: DEFAULT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.files ALTER COLUMN id SET DEFAULT nextval('tng.files_id_seq'::regclass);
-
-
---
--- Name: licenses id; Type: DEFAULT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.licenses ALTER COLUMN id SET DEFAULT nextval('tng.licenses_id_seq'::regclass);
-
-
---
--- Name: maps id; Type: DEFAULT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.maps ALTER COLUMN id SET DEFAULT nextval('tng.maps_id_seq'::regclass);
-
-
---
--- Name: settings id; Type: DEFAULT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.settings ALTER COLUMN id SET DEFAULT nextval('tng.settings_id_seq'::regclass);
-
-
---
--- Data for Name: classes; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
+\ir 1_structure.sql
 
 COPY tng.classes (id, name) FROM stdin;
 1	project
@@ -432,10 +11,41 @@ COPY tng.classes (id, name) FROM stdin;
 3	attribute
 \.
 
+COPY tng.licenses (id, spdx_id, uri, label, category) FROM stdin;
+1	CC-BY-4.0	https://creativecommons.org/licenses/by/4.0/	CC BY 4.0	LICENSE
+2	CC-BY-SA-4.0	https://creativecommons.org/licenses/by-sa/4.0/	CC BY-SA 4.0	LICENSE
+3	CC-BY-ND-4.0	https://creativecommons.org/licenses/by-nd/4.0/	CC BY-ND 4.0	LICENSE
+4	CC-BY-NC-4.0	https://creativecommons.org/licenses/by-nc/4.0/	CC BY-NC 4.0	LICENSE
+5	CC-BY-NC-SA-4.0	https://creativecommons.org/licenses/by-nc-sa/4.0/	CC BY-NC-SA 4.0	LICENSE
+6	CC-BY-NC-ND-4.0	https://creativecommons.org/licenses/by-nc-nd/4.0/	CC BY-NC-ND 4.0	LICENSE
+7	CC0-1.0	https://creativecommons.org/publicdomain/zero/1.0/	CC0 1.0	LICENSE
+8	InC	http://rightsstatements.org/vocab/InC/1.0/	In Copyright	STATEMENT
+9	InC-NC	http://rightsstatements.org/vocab/InC-NC/1.0/	In Copyright - NC	STATEMENT
+10	InC-EDU	http://rightsstatements.org/vocab/InC-EDU/1.0/	In Copyright - EDU	STATEMENT
+11	NoC-NC	http://rightsstatements.org/vocab/NoC-NC/1.0/	No Copyright - NC	STATEMENT
+12	CNE	http://rightsstatements.org/vocab/CNE/1.0/	Copyright Not Evaluated	STATEMENT
+\.
 
---
--- Data for Name: entities; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
+COPY tng.files (id, type, filename, is_default, is_active, created) FROM stdin;
+1	logo	acdh.png	t	t	2026-03-04 17:30:16.450396
+2	logo	thanados_light.svg	t	t	2026-03-04 17:30:16.450918
+3	logo	thanados_dark.svg	t	t	2026-03-04 17:30:16.451307
+4	logo	uni_vie.png	t	t	2026-03-04 17:30:16.451687
+5	logo	oeai.png	t	t	2026-03-04 17:30:16.452069
+6	logo	openatlas.png	t	t	2026-03-04 17:30:16.452452
+7	logo	erc_eu.png	t	t	2026-03-04 17:30:16.452833
+8	logo	nhm.png	t	t	2026-03-04 17:30:16.453214
+9	logo	iiif.png	t	t	2026-03-04 17:30:16.453598
+10	logo	oeaw.png	t	t	2026-03-04 17:30:16.453979
+11	logo	aiscr.png	t	t	2026-03-04 17:30:16.454361
+12	asset	Blank_map_of_Europe_central_network.png	t	t	2026-03-04 17:30:16.454877
+13	team	cool_chick1.jpg	t	t	2026-03-04 17:30:24.293481
+14	team	stefan_eichert_600x600.jpg	t	t	2026-03-04 17:30:24.294012
+15	team	cool_dude2.jpg	t	t	2026-03-04 17:30:24.294449
+16	team	cool_dude1.jpg	t	t	2026-03-04 17:30:24.294873
+17	logo	relic.png	f	t	2026-03-04 17:31:47.160709
+18	logo	erc.png	t	t	2026-03-04 17:34:33.700247
+\.
 
 COPY tng.entities (id, name, description, address, class_id, email, orcid_id, image, website, case_study_type_id, acronym, license_id) FROM stdin;
 5	{"de": "Projektleitung", "en": "Principal Investigator"}	\N	\N	3	\N	\N	\N	\N	\N	\N	\N
@@ -485,65 +95,6 @@ COPY tng.entities (id, name, description, address, class_id, email, orcid_id, im
 58	{"de": "Österreichische Archäologische Institut ", "en": "Austrian Archaeological Institute"}	{}	{"de": "Österreichisches Archäologisches Institut\\r\\nDominikanerbastei 16\\r\\n1010 Wien, Österreich\\r\\n\\r\\n(Postadresse: Wiesingerstraße 4 | 1010 Wien)", "en": "Austrian Archaeological Institute\\r\\nDominikanerbastei 16\\r\\n1010 Vienna, Austria\\r\\n\\r\\n(Postal address: Wiesingerstraße 4 | 1010 Vienna)"}	4	\N	\N	https://www.oeaw.ac.at/fileadmin/oeaw/institutstemplate/oeai/img/oeai_logo_typ.png	https://www.oeaw.ac.at/oeai/	\N	ÖAI	\N
 33	{"de": "Bernhard Koschiček-Krombholz", "en": "Bernhard Koschicek-Krombholz"}	{"de": "<p>... erwarb seinen Bachelor of Science in Informatik an der Fachhochschule Technikum Wien und seinen Bachelor of Arts in Geschichte an der Universit&auml;t Wien. Seit 2015 ist er am Institut f&uuml;r Mittelalterforschung der &Ouml;sterreichischen Akademie der Wissenschaften und seit 2017 am <a href=\\"https://www.oeaw.ac.at/acdh/\\" target=\\"_blank\\" rel=\\"noopener\\"><strong>ACDH</strong></a> t&auml;tig. Seine Interessensgebiete umfassen mittelalterliche Geschichte, insbesondere Osteuropa, historische Geographie, GIS, API-Entwicklung und Python.</p>", "en": "... received his BSc in Computer Science from the University of Applied Sciences Technikum Wien and his BA in History from the University of Vienna. He has been working at the Institute for Medieval Studies at the Austrian Academy of Sciences since 2015 and at ACDH since 2017. His interests are medieval history, especially Eastern Europe, historical geography, GIS, API development and Python."}	{}	2	Bernhard.Koschicek@oeaw.ac.at	0000-0001-7608-7446	https://www.oeaw.ac.at/fileadmin/_processed_/8/d/csm_team_koschicek_acf8d10c9b.png	\N	\N		\N
 \.
-
-
---
--- Data for Name: file_licenses; Type: TABLE DATA; Schema: tng; Owner: postgres
---
-
-COPY tng.file_licenses (filename, license_id, attribution, file_id) FROM stdin;
-\.
-
-
---
--- Data for Name: files; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
-
-COPY tng.files (id, type, filename, is_default, is_active, created) FROM stdin;
-1	logo	acdh.png	t	t	2026-03-04 17:30:16.450396
-2	logo	thanados_light.svg	t	t	2026-03-04 17:30:16.450918
-3	logo	thanados_dark.svg	t	t	2026-03-04 17:30:16.451307
-4	logo	uni_vie.png	t	t	2026-03-04 17:30:16.451687
-5	logo	oeai.png	t	t	2026-03-04 17:30:16.452069
-6	logo	openatlas.png	t	t	2026-03-04 17:30:16.452452
-7	logo	erc_eu.png	t	t	2026-03-04 17:30:16.452833
-8	logo	nhm.png	t	t	2026-03-04 17:30:16.453214
-9	logo	iiif.png	t	t	2026-03-04 17:30:16.453598
-10	logo	oeaw.png	t	t	2026-03-04 17:30:16.453979
-11	logo	aiscr.png	t	t	2026-03-04 17:30:16.454361
-12	asset	Blank_map_of_Europe_central_network.png	t	t	2026-03-04 17:30:16.454877
-13	team	cool_chick1.jpg	t	t	2026-03-04 17:30:24.293481
-14	team	stefan_eichert_600x600.jpg	t	t	2026-03-04 17:30:24.294012
-15	team	cool_dude2.jpg	t	t	2026-03-04 17:30:24.294449
-16	team	cool_dude1.jpg	t	t	2026-03-04 17:30:24.294873
-17	logo	relic.png	f	t	2026-03-04 17:31:47.160709
-18	logo	erc.png	t	t	2026-03-04 17:34:33.700247
-\.
-
-
---
--- Data for Name: licenses; Type: TABLE DATA; Schema: tng; Owner: postgres
---
-
-COPY tng.licenses (id, spdx_id, uri, label, category) FROM stdin;
-1	CC-BY-4.0	https://creativecommons.org/licenses/by/4.0/	CC BY 4.0	LICENSE
-2	CC-BY-SA-4.0	https://creativecommons.org/licenses/by-sa/4.0/	CC BY-SA 4.0	LICENSE
-3	CC-BY-ND-4.0	https://creativecommons.org/licenses/by-nd/4.0/	CC BY-ND 4.0	LICENSE
-4	CC-BY-NC-4.0	https://creativecommons.org/licenses/by-nc/4.0/	CC BY-NC 4.0	LICENSE
-5	CC-BY-NC-SA-4.0	https://creativecommons.org/licenses/by-nc-sa/4.0/	CC BY-NC-SA 4.0	LICENSE
-6	CC-BY-NC-ND-4.0	https://creativecommons.org/licenses/by-nc-nd/4.0/	CC BY-NC-ND 4.0	LICENSE
-7	CC0-1.0	https://creativecommons.org/publicdomain/zero/1.0/	CC0 1.0	LICENSE
-8	InC	http://rightsstatements.org/vocab/InC/1.0/	In Copyright	STATEMENT
-9	InC-NC	http://rightsstatements.org/vocab/InC-NC/1.0/	In Copyright - NC	STATEMENT
-10	InC-EDU	http://rightsstatements.org/vocab/InC-EDU/1.0/	In Copyright - EDU	STATEMENT
-11	NoC-NC	http://rightsstatements.org/vocab/NoC-NC/1.0/	No Copyright - NC	STATEMENT
-12	CNE	http://rightsstatements.org/vocab/CNE/1.0/	Copyright Not Evaluated	STATEMENT
-\.
-
-
---
--- Data for Name: links; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
 
 COPY tng.links (id, domain_id, range_id, property, attribute, sortorder) FROM stdin;
 3	22	21	2	5	3
@@ -604,19 +155,9 @@ COPY tng.links (id, domain_id, range_id, property, attribute, sortorder) FROM st
 86	1	22	3	\N	8
 \.
 
-
---
--- Data for Name: maps; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
-
 COPY tng.maps (id, name, display_name, tilestring, sortorder) FROM stdin;
 1	OpenStreetMap	Open Street Map	https://api.maptiler.com/maps/bright/style.json?key=E7Jrgaazm79UlTuEI5f5	1
 \.
-
-
---
--- Data for Name: properties; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
 
 COPY tng.properties (id, name, name_inv, domain_type_id, range_type_id) FROM stdin;
 1	{"de": "hat Mitglied", "en": "has member"}	{"de": "ist Mitglied von", "en": "is member of"}	1	2
@@ -625,20 +166,6 @@ COPY tng.properties (id, name, name_inv, domain_type_id, range_type_id) FROM std
 4	{"de": "hat Kerninstitution", "en": "has core institution"}	{"de": "ist Kerninstitution von", "en": "is core institution of"}	5	4
 5	{"de": "hat Institution", "en": "has institution"}	{"de": "ist Institution von", "en": "is institution of"}	1	4
 \.
-
-
---
--- Data for Name: settings; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
-
-COPY tng.settings (id, index_img, index_map, img_map, greyscale, shown_classes, shown_types, hidden_classes, hidden_types, shown_ids, hidden_ids, case_study_type_id) FROM stdin;
-1	/static/images/index_map_bg/Blank_map_of_Europe_central_network.png	1	map	f	{feature,stratigraphic_unit,artifact,human_remains,person,group,acquisition,event,activity,creation,move,production,modification,source,bibliography,external_reference,edition,file}	\N	{group}	\N	\N	\N	8240
-\.
-
-
---
--- Data for Name: system_settings; Type: TABLE DATA; Schema: tng; Owner: openatlas
---
 
 COPY tng.system_settings (key, value) FROM stdin;
 index_img	"/static/images/index_map_bg/Blank_map_of_Europe_central_network.png"
@@ -662,258 +189,13 @@ legal_notice	{}
 menu_management	{"about": {"show": true, "page_type": "individual"}, "footer": {"show": true, "page_type": "default"}, "search": {"show": true, "page_type": "default"}, "outcome": {"show": true, "page_type": "individual"}, "start_page": {"show": false, "page_type": "individual"}, "legal_notice": {"show": false, "page_type": "default"}, "publications": {"show": false, "page_type": "default"}}
 \.
 
-
---
--- Name: classes_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.classes_id_seq', 1, false);
-
-
---
--- Name: entities_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.entities_id_seq', 59, true);
-
-
---
--- Name: files_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.files_id_seq', 18, true);
-
-
---
--- Name: licenses_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: postgres
---
-
-SELECT pg_catalog.setval('tng.licenses_id_seq', 12, true);
-
-
---
--- Name: links_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.links_id_seq', 29, true);
-
-
---
--- Name: links_id_seq1; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.links_id_seq1', 88, true);
-
-
---
--- Name: maps_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.maps_id_seq', 1, true);
-
-
---
--- Name: properties_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.properties_id_seq', 1, false);
-
-
---
--- Name: settings_id_seq; Type: SEQUENCE SET; Schema: tng; Owner: openatlas
---
-
-SELECT pg_catalog.setval('tng.settings_id_seq', 1, true);
-
-
---
--- Name: classes config_classes_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.classes
-    ADD CONSTRAINT config_classes_pkey PRIMARY KEY (id);
-
-
---
--- Name: properties config_properties_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.properties
-    ADD CONSTRAINT config_properties_pkey PRIMARY KEY (id);
-
-
---
--- Name: entities entities_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.entities
-    ADD CONSTRAINT entities_pkey PRIMARY KEY (id);
-
-
---
--- Name: file_licenses file_licenses_pkey; Type: CONSTRAINT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.file_licenses
-    ADD CONSTRAINT file_licenses_pkey PRIMARY KEY (file_id);
-
-
---
--- Name: files files_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.files
-    ADD CONSTRAINT files_pkey PRIMARY KEY (id);
-
-
---
--- Name: licenses licenses_pkey; Type: CONSTRAINT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.licenses
-    ADD CONSTRAINT licenses_pkey PRIMARY KEY (id);
-
-
---
--- Name: licenses licenses_spdx_id_key; Type: CONSTRAINT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.licenses
-    ADD CONSTRAINT licenses_spdx_id_key UNIQUE (spdx_id);
-
-
---
--- Name: links links_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.links
-    ADD CONSTRAINT links_pkey PRIMARY KEY (id);
-
-
---
--- Name: maps maps_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.maps
-    ADD CONSTRAINT maps_pkey PRIMARY KEY (id);
-
-
---
--- Name: settings settings_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.settings
-    ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
-
-
---
--- Name: system_settings system_settings_pkey; Type: CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.system_settings
-    ADD CONSTRAINT system_settings_pkey PRIMARY KEY (key);
-
-
---
--- Name: entities delete_links_trigger; Type: TRIGGER; Schema: tng; Owner: openatlas
---
-
-CREATE TRIGGER delete_links_trigger BEFORE DELETE ON tng.entities FOR EACH ROW EXECUTE FUNCTION tng.delete_links_on_config_delete();
-
-
---
--- Name: entities entities_class_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.entities
-    ADD CONSTRAINT entities_class_id_fkey FOREIGN KEY (class_id) REFERENCES tng.classes(id) NOT VALID;
-
-
---
--- Name: entities entities_license_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.entities
-    ADD CONSTRAINT entities_license_id_fkey FOREIGN KEY (license_id) REFERENCES tng.licenses(id) ON DELETE SET NULL;
-
-
---
--- Name: file_licenses file_licenses_file_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.file_licenses
-    ADD CONSTRAINT file_licenses_file_id_fkey FOREIGN KEY (file_id) REFERENCES tng.files(id) ON DELETE CASCADE;
-
-
---
--- Name: file_licenses file_licenses_license_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: postgres
---
-
-ALTER TABLE ONLY tng.file_licenses
-    ADD CONSTRAINT file_licenses_license_id_fkey FOREIGN KEY (license_id) REFERENCES tng.licenses(id) ON DELETE SET NULL;
-
-
---
--- Name: properties relationship_labels_domain_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.properties
-    ADD CONSTRAINT relationship_labels_domain_id_fkey FOREIGN KEY (domain_type_id) REFERENCES tng.classes(id) NOT VALID;
-
-
---
--- Name: properties relationship_labels_range_id_fkey; Type: FK CONSTRAINT; Schema: tng; Owner: openatlas
---
-
-ALTER TABLE ONLY tng.properties
-    ADD CONSTRAINT relationship_labels_range_id_fkey FOREIGN KEY (range_type_id) REFERENCES tng.classes(id) NOT VALID;
-
-
---
--- Name: COLUMN entities.license_id; Type: ACL; Schema: tng; Owner: openatlas
---
-
-GRANT UPDATE(license_id) ON TABLE tng.entities TO openatlas;
-
-
---
--- Name: TABLE file_licenses; Type: ACL; Schema: tng; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE tng.file_licenses TO openatlas;
-
-
---
--- Name: TABLE licenses; Type: ACL; Schema: tng; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE tng.licenses TO openatlas;
-
-
---
--- Name: SEQUENCE licenses_id_seq; Type: ACL; Schema: tng; Owner: postgres
---
-
-GRANT SELECT,USAGE ON SEQUENCE tng.licenses_id_seq TO openatlas;
-
-
---
--- PostgreSQL database dump complete
---
-
-CREATE TABLE tng.predefined_filters (
-    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    sortorder integer NOT NULL UNIQUE,
-    label jsonb NOT NULL DEFAULT '{}',
-    description jsonb NOT NULL DEFAULT '{}',
-    icon jsonb,
-    tabs jsonb NOT NULL DEFAULT '[]',
-    filter_parameters jsonb NOT NULL DEFAULT '{}'
-);
-
-ALTER TABLE tng.predefined_filters OWNER TO openatlas;
-GRANT ALL ON TABLE tng.predefined_filters TO openatlas;
-GRANT USAGE, SELECT ON SEQUENCE tng.predefined_filters_id_seq TO openatlas;
+COPY tng.schema_migrations (version) FROM stdin;
+0.1.0
+0.2.0
+0.3.0
+0.4.0
+0.5.0
+\.
 
 INSERT INTO tng.predefined_filters
     (sortorder, label, description, icon, tabs, filter_parameters)
@@ -926,40 +208,11 @@ VALUES
      '{"en": "Churches before 1300"}', NULL, '["places"]',
      '{"type_ids": [285], "include_subtypes": true, "begin_to": "1251-01-01", "include_no_begin": false, "include_no_end": true}');
 
-
-
-
---
--- Name: schema_migrations; Type: TABLE; Schema: tng; Owner: openatlas
---
-
-CREATE TABLE tng.schema_migrations (
-    version character varying(50) NOT NULL,
-    applied_at timestamp with time zone DEFAULT now()
-);
-
-ALTER TABLE tng.schema_migrations OWNER TO openatlas;
-
-ALTER TABLE ONLY tng.schema_migrations
-    ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
-
-COPY tng.schema_migrations (version) FROM stdin;
-0.1.0
-0.2.0
-0.3.0
-0.4.0
-0.5.0
-\.
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_files_type_filename
-    ON tng.files (type, filename);
-CREATE INDEX IF NOT EXISTS idx_files_type_active
-    ON tng.files (type) WHERE is_active;
-CREATE INDEX IF NOT EXISTS idx_entities_class_id
-    ON tng.entities (class_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_entities_single_main_project
-    ON tng.entities (class_id) WHERE class_id = 5;
-CREATE INDEX IF NOT EXISTS idx_links_domain_id
-    ON tng.links (domain_id);
-CREATE INDEX IF NOT EXISTS idx_links_range_id
-    ON tng.links (range_id);
+SELECT pg_catalog.setval('tng.classes_id_seq', 1, false);
+SELECT pg_catalog.setval('tng.entities_id_seq', 59, true);
+SELECT pg_catalog.setval('tng.files_id_seq', 18, true);
+SELECT pg_catalog.setval('tng.licenses_id_seq', 12, true);
+SELECT pg_catalog.setval('tng.links_id_seq', 29, true);
+SELECT pg_catalog.setval('tng.links_id_seq1', 88, true);
+SELECT pg_catalog.setval('tng.maps_id_seq', 1, true);
+SELECT pg_catalog.setval('tng.properties_id_seq', 1, false);

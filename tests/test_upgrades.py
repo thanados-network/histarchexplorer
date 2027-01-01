@@ -9,7 +9,9 @@ from flask.testing import FlaskClient
 
 import install.upgrade as upgrade_mod
 from histarchexplorer.models.settings import Settings
+from histarchexplorer.services.admin_database import reset_database
 from install.install_script import seed_migrations
+from tests.base import TEST_DATABASE_NAME, reset_test_database
 
 
 @pytest.fixture()
@@ -124,6 +126,71 @@ def test_upgrade_is_idempotent(isolated_upgrade_env, capsys) -> None:
     capsys.readouterr()
     upgrade_mod.main()
     assert "Database is up to date" in capsys.readouterr().out
+
+
+def test_reset_then_applies_all_migrations_and_preserves_baseline(
+    app_instance: Flask,
+) -> None:
+    database_name = app_instance.config["DATABASE_NAME"]
+    assert isinstance(database_name, str) and TEST_DATABASE_NAME.fullmatch(
+        database_name
+    )
+
+    try:
+        reset_database(app_instance.root_path, app_instance.config)
+        with patch(
+            "histarchexplorer.views.admin.system.refresh_system_caches"
+        ):
+            upgrade_mod.main()
+
+        conn = psycopg2.connect(
+            dbname=database_name,
+            user=app_instance.config["DATABASE_USER"],
+            password=app_instance.config["DATABASE_PASS"],
+            host=app_instance.config["DATABASE_HOST"],
+            port=app_instance.config["DATABASE_PORT"],
+        )
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT to_regclass('tng.publications'), "
+                    "to_regclass('tng.publication_entities')"
+                )
+                assert cur.fetchone() == (
+                    "tng.publications",
+                    "tng.publication_entities",
+                )
+
+                cur.execute(
+                    "SELECT version FROM tng.schema_migrations "
+                    "ORDER BY version"
+                )
+                assert {row[0] for row in cur.fetchall()} == {
+                    "0.1.0",
+                    "0.2.0",
+                    "0.3.0",
+                    "0.4.0",
+                    "0.5.0",
+                    "0.6.0",
+                    "0.7.0",
+                }
+                assert upgrade_mod.get_pending_migrations(cur) == []
+
+                cur.execute(
+                    "SELECT value = '\"relic.png\"'::jsonb "
+                    "FROM tng.system_settings WHERE key = 'nav_logo'"
+                )
+                assert cur.fetchone()[0] is True
+
+                cur.execute(
+                    "SELECT value -> 'vocabulary' ->> 'show' "
+                    "FROM tng.system_settings WHERE key = 'menu_management'"
+                )
+                assert cur.fetchone()[0] == "true"
+        finally:
+            conn.close()
+    finally:
+        reset_test_database()
 
 
 def test_get_pending_migrations_helper(isolated_upgrade_env) -> None:

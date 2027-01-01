@@ -78,8 +78,11 @@ bash .github/hooks/setup-hooks.sh
 # Ensure the PostgreSQL user 'openatlas' exists
 sudo -u postgres createuser -s openatlas
 
-# Initialize database schema and base configuration (creates tng database and schema)
-sudo -u postgres psql -f install/reset.sql
+# Create the application database
+sudo -u postgres createdb -O openatlas tng
+
+# Initialize schema and base configuration in the existing database
+sudo -u postgres psql -d tng -f install/reset.sql
 ```
 
 ### 5. Database Upgrades (Migrations)
@@ -174,7 +177,7 @@ The WSGI entry point is located at `histarchexplorer.wsgi`.
 | `runserver.py` | Local development server entry point (port `5001`, debug mode). | `uv run python runserver.py` |
 | `histarchexplorer.wsgi` | WSGI application entry point for Apache `mod_wsgi` / Gunicorn / uWSGI. | Referenced in web server configuration |
 | `install/upgrade.py` | Database migration runner for incremental SQL upgrades in `install/upgrade/`. | `uv run python install/upgrade.py` |
-| `install/reset.sql` | SQL script to recreate database structure and baseline config from scratch. | `sudo -u postgres psql -f install/reset.sql` |
+| `install/reset.sql` | SQL script to recreate the `tng` schema and baseline data in an existing database. | `sudo -u postgres psql -d tng -f install/reset.sql` |
 | `histarchexplorer/translate.sh` | Extracts, updates, and compiles Gettext translations (`.po` / `.mo`). | `uv run ./histarchexplorer/translate.sh` |
 | `warm_entity_cache.py` | CLI & background worker for prefetching and warming entity cache from OpenAtlas API. | `uv run python warm_entity_cache.py [--mode warm\|stale\|refresh]` |
 | `warm_vocabulary_cache.py` | CLI & background worker for preloading OpenAtlas vocabulary tree and type details. | `uv run python warm_vocabulary_cache.py` |
