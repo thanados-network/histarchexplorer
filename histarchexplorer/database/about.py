@@ -20,7 +20,8 @@ def get_config_entities() -> NamedTuple:
                c.license_id,
                cc.name as class_name
         FROM tng.entities as c
-                 JOIN tng.classes as cc ON c.class_id = cc.id;""")
+                 JOIN tng.classes as cc ON c.class_id = cc.id;"""
+    )
     return g.cursor.fetchall()
 
 
@@ -33,7 +34,8 @@ def get_config_entities() -> NamedTuple:
 #                attribute.name AS attribute
 #         FROM tng.links l
 #                  JOIN tng.entities c ON l.range_id = c.id
-#                  LEFT JOIN tng.entities attribute ON l.attribute = attribute.id
+#                  LEFT JOIN tng.entities attribute
+#                        ON l.attribute = attribute.id
 #             AND attribute.class_id = %(attribute_id)s
 #         WHERE l.range_id = %(id)s
 #           AND c.class_id = %(config_class_id)s
@@ -53,7 +55,8 @@ def get_config_entities() -> NamedTuple:
 #                attribute.name AS attribute
 #         FROM tng.links l
 #                  JOIN tng.entities c ON l.domain_id = c.id
-#                  LEFT JOIN tng.entities attribute ON l.attribute = attribute.id
+#                  LEFT JOIN tng.entities attribute
+#                        ON l.attribute = attribute.id
 #             AND attribute.class_id = %(attribute_id)s
 #         WHERE l.domain_id = %(id)s
 #           AND c.class_id = %(config_class_id)s

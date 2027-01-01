@@ -113,18 +113,18 @@ cp instance/example_production.py instance/production.py
 Edit `instance/production.py` with your database credentials, API keys, and settings:
 
 ```python
-DATABASE_NAME = 'tng'
-DATABASE_USER = 'openatlas'
-DATABASE_PASS = 'YOUR_SECURE_PASSWORD'
-DATABASE_HOST = 'localhost'
+DATABASE_NAME = "tng"
+DATABASE_USER = "openatlas"
+DATABASE_PASS = "YOUR_SECURE_PASSWORD"
+DATABASE_HOST = "localhost"
 DATABASE_PORT = 5432
 
 # MapTiler API Key (https://cloud.maptiler.com/account/keys/)
-MAPTILER_API_KEY = 'YOUR_MAPTILER_API_KEY'
+MAPTILER_API_KEY = "YOUR_MAPTILER_API_KEY"
 
 # OpenAtlas API Configuration
-API_URL = 'https://thanados.openatlas.eu/api/'
-API_TOKEN = ''  # Optional bearer token for restricted endpoints
+API_URL = "https://thanados.openatlas.eu/api/"
+API_TOKEN = ""  # Optional bearer token for restricted endpoints
 ```
 
 ### 7. Compile Translations

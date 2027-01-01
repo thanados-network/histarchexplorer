@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 
 # pylint: disable=too-many-instance-attributes
@@ -23,20 +22,20 @@ class Parser:
     properties: list[str] | None = None
     download: bool = False
     count: bool = False
-    locale: str = 'en'
-    sort: str = 'asc'
-    column: str = 'name'
+    locale: str = "en"
+    sort: str = "asc"
+    column: str = "name"
     limit: int = 0
-    format: str = 'lpx'
-    centroid: str = 'false'
-    image_size: str = ''
+    format: str = "lpx"
+    centroid: str = "false"
+    image_size: str = ""
 
     def __setattr__(
-            self,
-            name: str,
-            value: Optional[str | list[str]] = None) -> None: # pragma: no cover
-        if (name in self.__annotations__ and
-                isinstance(getattr(self, name), list)):
+        self, name: str, value: str | list[str] | None = None
+    ) -> None:  # pragma: no cover
+        if name in self.__annotations__ and isinstance(
+            getattr(self, name), list
+        ):
             if getattr(self, name) is None:
                 setattr(self, name, [])
             if isinstance(value, list):

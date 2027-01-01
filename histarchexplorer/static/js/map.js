@@ -586,7 +586,10 @@
 
                 let totalCount = 0;
                 ["Polygon", "LineString", "Point"].forEach(geomType => {
-                    totalCount += mapData.features.filter(f => f.properties?.class === groupName && f.geometry.type === geomType).length;
+                    totalCount += mapData.features.filter(
+                        f => f.properties?.class === groupName &&
+                            f.geometry.type === geomType
+                    ).length;
                 });
                 let label = groupName + 's';
 
@@ -594,7 +597,10 @@
                     label = "Selection: " + entityData.entity.title;
 
                     ["Polygon", "LineString", "Point"].forEach(geomType => {
-                        totalCount += mapData.features.filter(f => f.properties?.id === geomId && f.geometry.type === geomType).length;
+                        totalCount += mapData.features.filter(
+                            f => f.properties?.id === geomId &&
+                                f.geometry.type === geomType
+                        ).length;
                     });
 
                 }
@@ -625,8 +631,16 @@
                 ["Polygon", "LineString", "Point"].forEach(geomType => {
                     const layers = geometries[geomType] || [];
                     const layerExists = layers.some(id => this.map.getLayer(id));
-                    let featureCount = mapData.features.filter(f => f.properties?.class === groupName && f.geometry.type === geomType).length;
-                    if (isThisGroup) featureCount = mapData.features.filter(f => f.properties?.id === geomId && f.geometry.type === geomType).length;
+                    let featureCount = mapData.features.filter(
+                        f => f.properties?.class === groupName &&
+                            f.geometry.type === geomType
+                    ).length;
+                    if (isThisGroup) {
+                        featureCount = mapData.features.filter(
+                            f => f.properties?.id === geomId &&
+                                f.geometry.type === geomType
+                        ).length;
+                    }
                     if (!isThisGroup && featureCount === 0) return;
 
                     let fillColor = '#888', outlineColor = '#000', width = 2, opacity = 1, radius = 8;

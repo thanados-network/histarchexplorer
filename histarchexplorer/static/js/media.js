@@ -127,11 +127,13 @@ function createMediaItem(image, posterMap) {
     case "svg":
       imageDiv.appendChild(createSVG(image, alt));
       break;
-    default:
+    default: {
       const fallback = document.createElement("img");
       fallback.src = image.url || "/static/img/placeholder.png";
       fallback.alt = alt;
       imageDiv.appendChild(fallback);
+      break;
+    }
   }
 
   // --- Info popover ---

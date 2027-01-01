@@ -5,17 +5,16 @@ from flask import g
 
 def get_map_tilestring(index_map: int) -> str | None:
     g.cursor.execute(
-        'SELECT tilestring '
-        'FROM tng.maps '
-        'WHERE id = %s', (index_map,))
+        "SELECT tilestring FROM tng.maps WHERE id = %s", (index_map,)
+    )
     row = g.cursor.fetchone()
-    if row and row['tilestring']:
-        return str(row['tilestring']).strip()
+    if row and row["tilestring"]:
+        return str(row["tilestring"]).strip()
     return None
 
 
 def get_maps() -> list[dict[str, Any]]:
-    g.cursor.execute('SELECT * FROM tng.maps ORDER BY sortorder')
+    g.cursor.execute("SELECT * FROM tng.maps ORDER BY sortorder")
     return g.cursor.fetchall()
 
 
@@ -25,7 +24,5 @@ def get_maps() -> list[dict[str, Any]]:
 
 
 def check_if_map_id_exist(id_: int) -> bool:
-    g.cursor.execute(
-        'SELECT 1 FROM tng.maps WHERE id = %(id)s',
-        {'id': id_})
+    g.cursor.execute("SELECT 1 FROM tng.maps WHERE id = %(id)s", {"id": id_})
     return g.cursor.fetchone() is not None

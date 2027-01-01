@@ -14,14 +14,18 @@ import os
 from histarchexplorer import app
 from histarchexplorer.services.cache_jobs import timestamp
 from histarchexplorer.services.entity_cache import (
-    JOB_DEFAULTS, MODES, entity_job, run_entity_warmup)
+    JOB_DEFAULTS,
+    MODES,
+    entity_job,
+    run_entity_warmup,
+)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=MODES, default='warm')
-    parser.add_argument('--case-studies', nargs='+', type=int, default=[])
-    parser.add_argument('--lock-fd', type=int)
+    parser.add_argument("--mode", choices=MODES, default="warm")
+    parser.add_argument("--case-studies", nargs="+", type=int, default=[])
+    parser.add_argument("--lock-fd", type=int)
     args = parser.parse_args()
     with app.app_context():
         job = entity_job()
@@ -30,18 +34,23 @@ def main() -> int:
             fd = job.lock()
             if fd is None:
                 return 0
-            job.write(**dict(
-                JOB_DEFAULTS, state='queued', mode=args.mode,
-                started_at=timestamp()))
+            job.write(
+                **dict(
+                    JOB_DEFAULTS,
+                    state="queued",
+                    mode=args.mode,
+                    started_at=timestamp(),
+                )
+            )
         try:
             state = run_entity_warmup(job, args.mode, args.case_studies)
         except BaseException:
-            job.write(state='failed', finished_at=timestamp())
+            job.write(state="failed", finished_at=timestamp())
             raise
         finally:
             os.close(fd)
-    return int(state == 'failed')
+    return int(state == "failed")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     raise SystemExit(main())

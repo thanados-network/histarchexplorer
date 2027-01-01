@@ -4,21 +4,28 @@ import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
-from typing import Any, Optional
+from typing import Any
 
 import requests
-from flask import abort, g, jsonify, render_template, request
+from flask import abort, g, jsonify, render_template
 from flask_login import login_required
 from werkzeug import Response
 
 from histarchexplorer import app
 from histarchexplorer.api.api_access import ApiAccess
 from histarchexplorer.api.presentation_view import (
-    EntityTypeModel, File, PresentationView, Relation, TimeRangeModel)
+    EntityTypeModel,
+    File,
+    PresentationView,
+    Relation,
+    TimeRangeModel,
+)
 from histarchexplorer.api.util import get_description_translated
 from histarchexplorer.services.entity_cache import ensure_entity_fresh
 from histarchexplorer.utils.view_util import (
-    get_cite_button, get_refresh_button)
+    get_cite_button,
+    get_refresh_button,
+)
 from histarchexplorer.views.admin.common import check_manager_user
 from histarchexplorer.views.entities import get_browse_list_entities
 from histarchexplorer.views.views import type_tree
@@ -28,8 +35,8 @@ _CACHING_IN_PROGRESS: set[int] = set()
 _CACHE_LOCK = threading.Lock()
 
 
-@app.route('/entity/<int:id_>')
-@app.route('/entity/<int:id_>/<tab_name>')
+@app.route("/entity/<int:id_>")
+@app.route("/entity/<int:id_>/<tab_name>")
 def entity_view(id_: int, tab_name: str = "overview") -> str:
     """Render the presentation layout for a single entity.
 
@@ -37,31 +44,32 @@ def entity_view(id_: int, tab_name: str = "overview") -> str:
     template populated with details for the entity.
     """
     data = entity_data(id_)
-    entity_dict = data['entity']
-    has_feature = (entity_dict.get('system_class') == 'feature' or
-                   bool(entity_dict.get('relations', {}).get('feature')))
-    sidebar = app.config['SIDEBAR_OPTIONS']
+    entity_dict = data["entity"]
+    has_feature = entity_dict.get("system_class") == "feature" or bool(
+        entity_dict.get("relations", {}).get("feature")
+    )
+    sidebar = app.config["SIDEBAR_OPTIONS"]
     if not has_feature:
-        sidebar = [
-            item for item in sidebar if item['route'] != 'catalogue']
-    if tab_name not in {item['route'] for item in sidebar}:
+        sidebar = [item for item in sidebar if item["route"] != "catalogue"]
+    if tab_name not in {item["route"] for item in sidebar}:
         abort(404)
     return render_template(
-        'entity.html',
-        sidebar_elements=sorted(sidebar, key=lambda item: item['order']),
+        "entity.html",
+        sidebar_elements=sorted(sidebar, key=lambda item: item["order"]),
         data=data,
         page_name="landing",
         active_tab=tab_name,
-        entity_id=id_)
+        entity_id=id_,
+    )
 
 
 def get_entity_images(
-        files: list[File]) \
-        -> tuple[File | None, list[File], list[File]]:
+    files: list[File],
+) -> tuple[File | None, list[File], list[File]]:
     images: list[File] = []
     main_image: File | None = None
     for image in files:
-        if image.render_type in ['unknown', 'webp']:
+        if image.render_type in ["unknown", "webp"]:
             continue
         # Skip images inherited from a super entity. The frontend
         # filters these out anyway (`from_super_entity === false`), and an
@@ -76,7 +84,7 @@ def get_entity_images(
 
     if not main_image and images:
         main_image = images.pop(0)
-    initial_images = images[:g.additional_files_for_overview]
+    initial_images = images[: g.additional_files_for_overview]
     if main_image:
         images.append(main_image)
     return main_image, initial_images, images
@@ -85,13 +93,15 @@ def get_entity_images(
 def is_part_of(relation: Relation, parent_id: int) -> bool:
     """Check if a relation forms part of the given parent entity."""
     for rel_type in relation.relation_types or []:
-        if (rel_type.get('relationTo') == parent_id
-                and rel_type.get('property') == 'crm:P46i_forms_part_of'):
+        if (
+            rel_type.get("relationTo") == parent_id
+            and rel_type.get("property") == "crm:P46i_forms_part_of"
+        ):
             return True
     return False
 
 
-def extract_year(date_str: Optional[str]) -> Optional[int]:
+def extract_year(date_str: str | None) -> int | None:
     """Extract the (signed) year from an ISO date string.
 
     Negative values represent BC years.
@@ -108,7 +118,8 @@ def extract_year(date_str: Optional[str]) -> Optional[int]:
 
 
 def compact_year_span(
-        view: PresentationView | TimeRangeModel | None) -> Optional[str]:
+    view: PresentationView | TimeRangeModel | None,
+) -> str | None:
     """Build a shortened time span from earliest begin to latest end.
 
     Only the year is kept; BC/AD eras are appended.
@@ -121,7 +132,7 @@ def compact_year_span(
     if when and when.end:
         end = when.end.latest or when.end.earliest
 
-    def fmt(year: Optional[int]) -> Optional[str]:
+    def fmt(year: int | None) -> str | None:
         if year is None:
             return None
         return f"{abs(year)} {'BC' if year < 0 else 'AD'}"
@@ -147,7 +158,7 @@ def get_valid_images(view: PresentationView | list[File]) -> list[File]:
     for image in files:
         if image.from_super_entity:
             continue
-        if image.render_type not in ('image', 'svg'):
+        if image.render_type not in ("image", "svg"):
             continue
         if not (image.iiif_base_path or image.url):
             continue
@@ -167,19 +178,20 @@ def build_sidebar_block(view: PresentationView) -> dict[str, Any]:
     and human remains.
     """
     return {
-        'id': view.id,
-        'title': view.title,
-        'system_class': view.system_class,
-        'year_span': compact_year_span(view),
-        'main_types': [t for t in view.types if t.is_standard],
-        'categorized_types': get_categorized_types(view.types),
-        'description': view.description,
-        'images': get_valid_images(view)}
+        "id": view.id,
+        "title": view.title,
+        "system_class": view.system_class,
+        "year_span": compact_year_span(view),
+        "main_types": [t for t in view.types if t.is_standard],
+        "categorized_types": get_categorized_types(view.types),
+        "description": view.description,
+        "images": get_valid_images(view),
+    }
 
 
 def _subunit_items(
-        entity: dict[str, Any],
-        keys: tuple[str, ...]) -> list[dict[str, Any]]:
+    entity: dict[str, Any], keys: tuple[str, ...]
+) -> list[dict[str, Any]]:
     """Return the first valid ordered child collection from an entity."""
     for key in keys:
         items = entity.get(key)
@@ -202,44 +214,50 @@ def _subunit_types(data: Any) -> list[EntityTypeModel]:
         return []
     types = []
     for raw_type in data:
-        if not isinstance(raw_type, dict) or 'id' not in raw_type:
+        if not isinstance(raw_type, dict) or "id" not in raw_type:
             continue
         type_data = raw_type.copy()
-        if not isinstance(type_data.get('typeHierarchy'), list):
-            type_data['typeHierarchy'] = []
+        if not isinstance(type_data.get("typeHierarchy"), list):
+            type_data["typeHierarchy"] = []
         try:
             types.extend(PresentationView.parse_types([type_data]))
         except (TypeError, ValueError, KeyError) as error:
-            app.logger.warning('Ignoring malformed subunits type: %s', error)
+            app.logger.warning("Ignoring malformed subunits type: %s", error)
     return types
 
 
 def _subunit_block(entity: dict[str, Any]) -> dict[str, Any] | None:
     """Convert one subunits entity card to the existing template contract."""
-    id_ = entity.get('id')
-    title = entity.get('title')
-    system_class = entity.get('systemClass')
+    id_ = entity.get("id")
+    title = entity.get("title")
+    system_class = entity.get("systemClass")
     if not isinstance(id_, int) or not isinstance(title, str):
-        app.logger.warning('Ignoring malformed subunits entity card')
+        app.logger.warning("Ignoring malformed subunits entity card")
         return None
     if system_class not in {
-            'place', 'feature', 'stratigraphic_unit', 'artifact',
-            'human_remains'}:
-        app.logger.warning('Ignoring unsupported subunits class: %s',
-                           system_class)
+        "place",
+        "feature",
+        "stratigraphic_unit",
+        "artifact",
+        "human_remains",
+    }:
+        app.logger.warning(
+            "Ignoring unsupported subunits class: %s", system_class
+        )
         return None
-    when = PresentationView.parse_time_range(entity.get('when') or {})
-    files = PresentationView.parse_file(entity.get('files', []))
-    types = _subunit_types(entity.get('types'))
+    when = PresentationView.parse_time_range(entity.get("when") or {})
+    files = PresentationView.parse_file(entity.get("files", []))
+    types = _subunit_types(entity.get("types"))
     return {
-        'id': id_,
-        'title': title,
-        'system_class': system_class,
-        'year_span': compact_year_span(when),
-        'main_types': [type_ for type_ in types if type_.is_standard],
-        'categorized_types': get_categorized_types(types),
-        'description': _subunit_description(entity.get('description')),
-        'images': get_valid_images(files)}
+        "id": id_,
+        "title": title,
+        "system_class": system_class,
+        "year_span": compact_year_span(when),
+        "main_types": [type_ for type_ in types if type_.is_standard],
+        "categorized_types": get_categorized_types(types),
+        "description": _subunit_description(entity.get("description")),
+        "images": get_valid_images(files),
+    }
 
 
 def _subunits_graph_nodes(data: dict[str, Any]) -> dict[int, dict[str, Any]]:
@@ -249,8 +267,8 @@ def _subunits_graph_nodes(data: dict[str, Any]) -> dict[int, dict[str, Any]]:
         if not isinstance(items, list):
             continue
         for item in items:
-            if isinstance(item, dict) and isinstance(item.get('id'), int):
-                nodes[item['id']] = item
+            if isinstance(item, dict) and isinstance(item.get("id"), int):
+                nodes[item["id"]] = item
     return nodes
 
 
@@ -263,82 +281,98 @@ def _subunits_graph_files(data: Any) -> list[dict[str, Any]]:
         if not isinstance(file_, dict):
             continue
         file_data = file_.copy()
-        if not isinstance(file_data.get('url'), str) and not isinstance(
-                file_data.get('IIIFBasePath'), str):
+        if not isinstance(file_data.get("url"), str) and not isinstance(
+            file_data.get("IIIFBasePath"), str
+        ):
             continue
-        file_data['title'] = file_data.get('title') or file_data.get('name')
-        file_data['publicShareable'] = True
-        file_data['license'] = file_data.get('license') or 'public'
-        file_data['fromSuperEntity'] = False
+        file_data["title"] = file_data.get("title") or file_data.get("name")
+        file_data["publicShareable"] = True
+        file_data["license"] = file_data.get("license") or "public"
+        file_data["fromSuperEntity"] = False
         files.append(file_data)
     return files
 
 
 def _subunits_graph_card(node: dict[str, Any]) -> dict[str, Any] | None:
     """Adapt a flat graph node to the existing subunits card input."""
-    properties = node.get('properties')
+    properties = node.get("properties")
     if not isinstance(properties, dict):
         properties = {}
     types = []
-    standard_type = properties.get('standardType')
+    standard_type = properties.get("standardType")
     if isinstance(standard_type, dict):
-        types.append({
-            'id': standard_type.get('id'),
-            'title': standard_type.get('name'),
-            'descriptions': standard_type.get('description'),
-            'isStandard': True,
-            'typeHierarchy': standard_type.get('typeHierarchy', [])})
-    raw_types = properties.get('types')
+        types.append(
+            {
+                "id": standard_type.get("id"),
+                "title": standard_type.get("name"),
+                "descriptions": standard_type.get("description"),
+                "isStandard": True,
+                "typeHierarchy": standard_type.get("typeHierarchy", []),
+            }
+        )
+    raw_types = properties.get("types")
     if not isinstance(raw_types, list):
         raw_types = []
     for type_ in raw_types:
         if not isinstance(type_, dict):
             continue
-        types.append({
-            'id': type_.get('id'),
-            'title': type_.get('name'),
-            'descriptions': type_.get('description'),
-            'isStandard': False,
-            'typeHierarchy': type_.get('typeHierarchy', []),
-            'value': type_.get('value'),
-            'unit': type_.get('unit')})
-    timespan = properties.get('timespan')
+        types.append(
+            {
+                "id": type_.get("id"),
+                "title": type_.get("name"),
+                "descriptions": type_.get("description"),
+                "isStandard": False,
+                "typeHierarchy": type_.get("typeHierarchy", []),
+                "value": type_.get("value"),
+                "unit": type_.get("unit"),
+            }
+        )
+    timespan = properties.get("timespan")
     when = {}
     if isinstance(timespan, dict):
         when = {
-            'start': {
-                'earliest': timespan.get('earliestBegin'),
-                'latest': timespan.get('latestBegin')},
-            'end': {
-                'earliest': timespan.get('earliestEnd'),
-                'latest': timespan.get('latestEnd')}}
-    title = (properties.get('name') or properties.get('title')
-             or node.get('name') or node.get('title')
-             or (str(node['id']) if isinstance(
-                 node.get('id'), int) else None))
-    return _subunit_block({
-        'id': node.get('id'),
-        'title': title,
-        'systemClass': node.get('openatlasClassName'),
-        'description': (properties.get('description')
-                        or node.get('description')),
-        'when': when,
-        'types': types,
-        'files': _subunits_graph_files(properties.get('files'))})
+            "start": {
+                "earliest": timespan.get("earliestBegin"),
+                "latest": timespan.get("latestBegin"),
+            },
+            "end": {
+                "earliest": timespan.get("earliestEnd"),
+                "latest": timespan.get("latestEnd"),
+            },
+        }
+    title = (
+        properties.get("name")
+        or properties.get("title")
+        or node.get("name")
+        or node.get("title")
+        or (str(node["id"]) if isinstance(node.get("id"), int) else None)
+    )
+    return _subunit_block(
+        {
+            "id": node.get("id"),
+            "title": title,
+            "systemClass": node.get("openatlasClassName"),
+            "description": (
+                properties.get("description") or node.get("description")
+            ),
+            "when": when,
+            "types": types,
+            "files": _subunits_graph_files(properties.get("files")),
+        }
+    )
 
 
 def _graph_children(
-        node: dict[str, Any],
-        nodes: dict[int, dict[str, Any]],
-        system_class: str) -> list[dict[str, Any]]:
+    node: dict[str, Any], nodes: dict[int, dict[str, Any]], system_class: str
+) -> list[dict[str, Any]]:
     """Return ordered children of one class from a flat subunits graph."""
     children: list[dict[str, Any]] = []
-    child_ids = node.get('children')
+    child_ids = node.get("children")
     if not isinstance(child_ids, list):
         return children
     for child_id in child_ids:
         child = nodes.get(child_id)
-        if child and child.get('openatlasClassName') == system_class:
+        if child and child.get("openatlasClassName") == system_class:
             children.append(child)
     return children
 
@@ -348,34 +382,38 @@ def _normalize_subunits_graph(data: dict[str, Any]) -> list[dict[str, Any]]:
     nodes = _subunits_graph_nodes(data)
     hierarchy = []
     place_nodes = [
-        node for node in nodes.values()
-        if node.get('openatlasClassName') == 'place']
+        node
+        for node in nodes.values()
+        if node.get("openatlasClassName") == "place"
+    ]
 
     for place_data in place_nodes:
         place = _subunits_graph_card(place_data)
         if not place:
             continue
         features = []
-        for feature_data in _graph_children(place_data, nodes, 'feature'):
+        for feature_data in _graph_children(place_data, nodes, "feature"):
             feature = _subunits_graph_card(feature_data)
             if not feature:
                 continue
             groups = []
             for su_data in _graph_children(
-                    feature_data, nodes, 'stratigraphic_unit'):
+                feature_data, nodes, "stratigraphic_unit"
+            ):
                 su = _subunits_graph_card(su_data)
                 if not su:
                     continue
                 children = []
-                for system_class in ('artifact', 'human_remains'):
+                for system_class in ("artifact", "human_remains"):
                     for child_data in _graph_children(
-                            su_data, nodes, system_class):
+                        su_data, nodes, system_class
+                    ):
                         child = _subunits_graph_card(child_data)
                         if child:
                             children.append(child)
-                groups.append({'su': su, 'children': children})
-            features.append({'feature': feature, 'groups': groups})
-        hierarchy.append({'place': place, 'features': features})
+                groups.append({"su": su, "children": children})
+            features.append({"feature": feature, "groups": groups})
+        hierarchy.append({"place": place, "features": features})
     return hierarchy
 
 
@@ -383,35 +421,40 @@ def normalize_subunits_data(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Normalize an ordered subunits hierarchy response."""
     if not isinstance(data, dict):
         return []
-    if (not isinstance(data.get('features'), list)
-            and not isinstance(data.get('places'), list)):
+    if not isinstance(data.get("features"), list) and not isinstance(
+        data.get("places"), list
+    ):
         return _normalize_subunits_graph(data)
 
     def _normalize_feature(
-            feature_data: dict[str, Any]) -> dict[str, Any] | None:
+        feature_data: dict[str, Any],
+    ) -> dict[str, Any] | None:
         feature = _subunit_block(feature_data)
-        if not feature or feature['system_class'] != 'feature':
+        if not feature or feature["system_class"] != "feature":
             return None
         groups = []
         for su_data in _subunit_items(
-                feature_data,
-                ('subunits', 'stratigraphicUnits', 'stratigraphic_units')):
+            feature_data,
+            ("subunits", "stratigraphicUnits", "stratigraphic_units"),
+        ):
             su = _subunit_block(su_data)
-            if not su or su['system_class'] != 'stratigraphic_unit':
+            if not su or su["system_class"] != "stratigraphic_unit":
                 continue
             children = []
             for child_data in _subunit_items(
-                    su_data,
-                    ('children', 'artifacts', 'humanRemains',
-                     'human_remains')):
+                su_data,
+                ("children", "artifacts", "humanRemains", "human_remains"),
+            ):
                 child = _subunit_block(child_data)
-                if child and child['system_class'] in {
-                        'artifact', 'human_remains'}:
+                if child and child["system_class"] in {
+                    "artifact",
+                    "human_remains",
+                }:
                     children.append(child)
-            groups.append({'su': su, 'children': children})
-        return {'feature': feature, 'groups': groups}
+            groups.append({"su": su, "children": children})
+        return {"feature": feature, "groups": groups}
 
-    places = _subunit_items(data, ('places',))
+    places = _subunit_items(data, ("places",))
     if places:
         hierarchy = []
         for place_data in places:
@@ -419,23 +462,23 @@ def normalize_subunits_data(data: dict[str, Any]) -> list[dict[str, Any]]:
             if not place:
                 continue
             features = []
-            for feature_data in _subunit_items(place_data, ('features',)):
+            for feature_data in _subunit_items(place_data, ("features",)):
                 f_item = _normalize_feature(feature_data)
                 if f_item:
                     features.append(f_item)
-            hierarchy.append({'place': place, 'features': features})
+            hierarchy.append({"place": place, "features": features})
         return hierarchy
 
-    if data.get('systemClass') == 'place':
+    if data.get("systemClass") == "place":
         place = _subunit_block(data)
         if not place:
             return []
         features = []
-        for feature_data in _subunit_items(data, ('features',)):
+        for feature_data in _subunit_items(data, ("features",)):
             f_item = _normalize_feature(feature_data)
             if f_item:
                 features.append(f_item)
-        return [{'place': place, 'features': features}]
+        return [{"place": place, "features": features}]
 
     return []
 
@@ -456,8 +499,8 @@ def get_map_sidebar_data(id_: int) -> dict[str, Any]:
     root_id = get_subunits_root_id(id_)
     hierarchy = normalize_subunits_data(ApiAccess.get_subunits(root_id))
     for place_item in hierarchy:
-        for item in place_item.get('features', []):
-            if item.get('feature', {}).get('id') == id_:
+        for item in place_item.get("features", []):
+            if item.get("feature", {}).get("id") == id_:
                 return item
     return {}
 
@@ -472,89 +515,97 @@ def get_catalogue_data(id_: int) -> list[dict[str, Any]]:
     return normalize_subunits_data(ApiAccess.get_subunits(root_id))
 
 
-@app.route('/get_entity/<int:id_>/<tab_name>')
+@app.route("/get_entity/<int:id_>/<tab_name>")
 def get_entity(id_: int, tab_name: str) -> str:
     """Fetch content for a specific tab of an entity.
 
     Handles template loading for subunits, maps, media, features,
     or general overview sections of an archaeological item.
     """
-    if tab_name == 'subunits':
+    if tab_name == "subunits":
         subunit_data = get_browse_list_entities(id_) or {
-            'entities': [], 'counts': {}, 'totals': {}}
+            "entities": [],
+            "counts": {},
+            "totals": {},
+        }
         filtered_view_classes = {
             key: tuple(list(d.keys())[0] for d in value)
-            for key, value in subunit_data['counts'].items()}
+            for key, value in subunit_data["counts"].items()
+        }
 
         return render_template(
-            'tabs/browse.html',
+            "tabs/browse.html",
             subunits=True,
             filtered_view_classes=filtered_view_classes,
             subunit_data=subunit_data,
             active_tab=tab_name,
             typetree_data=type_tree().json,
-            tab_name='subunits')
+            tab_name="subunits",
+        )
 
     match tab_name:
-        case 'feature':
+        case "feature":
             sidebar = get_map_sidebar_data(id_)
             if not sidebar:
                 abort(404)
-            return render_template(
-                'tabs/feature.html',
-                sidebar=sidebar)
-        case 'catalogue':
+            return render_template("tabs/feature.html", sidebar=sidebar)
+        case "catalogue":
             catalogue_data = get_catalogue_data(id_)
             if not catalogue_data:
                 abort(404)
             return render_template(
-                'tabs/catalog.html',
-                catalogue=catalogue_data)
-        case 'map':
+                "tabs/catalog.html", catalogue=catalogue_data
+            )
+        case "map":
             pass
-        case 'media':
+        case "media":
             pass
-        case 'overview':
+        case "overview":
             pass
-        case _ if tab_name not in ['feature', 'catalogue']:
+        case _ if tab_name not in ["feature", "catalogue"]:
             abort(404)
 
-    return render_template(f'tabs/{tab_name}.html', id_=id_, count=0)
+    return render_template(f"tabs/{tab_name}.html", id_=id_, count=0)
 
 
 def get_features_for_map(
-        e: PresentationView,
-        hierarchy: Optional[dict[str, Any]] = None) \
-        -> list[dict[str, Any] | None]:
+    e: PresentationView, hierarchy: dict[str, Any] | None = None
+) -> list[dict[str, Any] | None]:
     """Extract map features of an entity and its relations.
 
     Collects geometries from the entity and related child items,
     formatting them for map visualization in the frontend.
     """
-    map_data: list[Optional[dict[str, Any]]] = []
+    map_data: list[dict[str, Any] | None] = []
     first_geom = None
     if e.geometry_json:
         map_data.extend(
             adapt_map_dict(
-                e.geometry_json, e.title, e.id, e.system_class, e.id))
+                e.geometry_json, e.title, e.id, e.system_class, e.id
+            )
+        )
     elif hierarchy:
-        first_geom = get_parent_geometry_id(hierarchy['root'])
+        first_geom = get_parent_geometry_id(hierarchy["root"])
 
     sub_relations = [
-        'place',
-        'feature',
-        'stratigraphic_unit',
-        'artifact',
-        'human_remains']
+        "place",
+        "feature",
+        "stratigraphic_unit",
+        "artifact",
+        "human_remains",
+    ]
     for k in sub_relations:
         for rel in e.relations.get(k, []):
             if rel.geometry_json:
-                map_data.extend(adapt_map_dict(
-                    rel.geometry_json,
-                    rel.name,
-                    rel.id,
-                    rel.system_class,
-                    first_geom))
+                map_data.extend(
+                    adapt_map_dict(
+                        rel.geometry_json,
+                        rel.name,
+                        rel.id,
+                        rel.system_class,
+                        first_geom,
+                    )
+                )
     return map_data
 
 
@@ -575,39 +626,41 @@ def get_parent_geometry_id(hierarchy: list[Relation]) -> int | None:
 
 
 def adapt_map_dict(
-        geom: dict[str, Any],
-        name: str,
-        id_: int,
-        system_class: str,
-        first_geom: Optional[int] = None) -> list[dict[str, Any]]:
+    geom: dict[str, Any],
+    name: str,
+    id_: int,
+    system_class: str,
+    first_geom: int | None = None,
+) -> list[dict[str, Any]]:
     features = []
-    if geom.get('type') == 'FeatureCollection':
-        features.extend(geom['features'])
+    if geom.get("type") == "FeatureCollection":
+        features.extend(geom["features"])
     else:
         features.append(geom)
     output = []
     for feature in features:
-        props = dict(feature.get('properties', {}))
-        if '(autogenerated)' in props.get('title', ''):
+        props = dict(feature.get("properties", {}))
+        if "(autogenerated)" in props.get("title", ""):
             continue
         if first_geom == int(id_):
-            props['main'] = True
-        props['class'] = system_class
-        props['label'] = name
-        props['id'] = int(id_)
-        output.append({**feature, 'properties': props})
+            props["main"] = True
+        props["class"] = system_class
+        props["label"] = name
+        props["id"] = int(id_)
+        output.append({**feature, "properties": props})
 
     return output
 
 
 def get_categorized_types(
-        types: list[EntityTypeModel]) -> dict[str, list[dict[str, Any]]]:
+    types: list[EntityTypeModel],
+) -> dict[str, list[dict[str, Any]]]:
     def sort_key(item: tuple[str, list[dict[str, Any]]]) -> tuple[int, str]:
         key = item[0]
         match key:
-            case 'case_study':
+            case "case_study":
                 return 0, key
-            case 'other':
+            case "other":
                 return 2, key
             case _:
                 return 1, key
@@ -616,9 +669,8 @@ def get_categorized_types(
     for type_ in types:
         if type_.is_standard or not type_.division:
             continue
-        label = type_.division['label'].replace(' ', '_')
-        divisions[label].append(
-            {'type': type_, 'division': type_.division})
+        label = type_.division["label"].replace(" ", "_")
+        divisions[label].append({"type": type_, "division": type_.division})
     sorted_divisions = dict(sorted(divisions.items(), key=sort_key))
     return sorted_divisions
 
@@ -631,32 +683,38 @@ def get_hierarchy(main_entity: PresentationView) -> list[Relation]:
     """
     root: list[Relation] = []
     match main_entity.system_class:
-        case 'feature':
-            if ('place' in main_entity.relations
-                    and main_entity.relations['place']):
-                root.append(main_entity.relations['place'][0])
-        case 'stratigraphic_unit':
-            for feature in main_entity.relations.get('feature', []):
+        case "feature":
+            if (
+                "place" in main_entity.relations
+                and main_entity.relations["place"]
+            ):
+                root.append(main_entity.relations["place"][0])
+        case "stratigraphic_unit":
+            for feature in main_entity.relations.get("feature", []):
                 for relation in feature.relation_types or []:
-                    if relation['relationTo'] == main_entity.id:
+                    if relation["relationTo"] == main_entity.id:
                         root.append(feature)
-            if ('place' in main_entity.relations
-                    and main_entity.relations['place']):
-                root.append(main_entity.relations['place'][0])
-        case 'artifact' | 'human_remains':
+            if (
+                "place" in main_entity.relations
+                and main_entity.relations["place"]
+            ):
+                root.append(main_entity.relations["place"][0])
+        case "artifact" | "human_remains":
             stratigraphic_unit_id = None
-            for feature in main_entity.relations.get('stratigraphic_unit', []):
+            for feature in main_entity.relations.get("stratigraphic_unit", []):
                 for relation in feature.relation_types or []:
-                    if relation['relationTo'] == main_entity.id:
+                    if relation["relationTo"] == main_entity.id:
                         root.append(feature)
                         stratigraphic_unit_id = feature.id
-            for feature in main_entity.relations.get('feature', []):
+            for feature in main_entity.relations.get("feature", []):
                 for relation in feature.relation_types or []:
-                    if relation['relationTo'] == stratigraphic_unit_id:
+                    if relation["relationTo"] == stratigraphic_unit_id:
                         root.append(feature)
-            if ('place' in main_entity.relations
-                    and main_entity.relations['place']):
-                root.append(main_entity.relations['place'][0])
+            if (
+                "place" in main_entity.relations
+                and main_entity.relations["place"]
+            ):
+                root.append(main_entity.relations["place"][0])
     root.reverse()
     return root
 
@@ -668,11 +726,12 @@ def get_sub_count(main_entity: PresentationView) -> dict[str, Any]:
     the total count and list of child IDs.
     """
     sub_relations_map = {
-        'place': ['feature'],
-        'feature': ['stratigraphic_unit'],
-        'stratigraphic_unit': ['artifact', 'human_remains'],
-        'artifact': ['artifact'],
-        'human_remains': ['human_remains']}
+        "place": ["feature"],
+        "feature": ["stratigraphic_unit"],
+        "stratigraphic_unit": ["artifact", "human_remains"],
+        "artifact": ["artifact"],
+        "human_remains": ["human_remains"],
+    }
     count = 0
     ids = []
     for rel_type in sub_relations_map.get(main_entity.system_class, []):
@@ -682,25 +741,28 @@ def get_sub_count(main_entity: PresentationView) -> dict[str, Any]:
                 1
                 for rt in rel_types
                 if rt.get("relationTo") == main_entity.id
-                and rt.get("property") == "crm:P46i_forms_part_of")
+                and rt.get("property") == "crm:P46i_forms_part_of"
+            )
             for rt in rel_types:
-                if rt.get("relationTo") == main_entity.id \
-                        and rt.get("property") == "crm:P46i_forms_part_of":
+                if (
+                    rt.get("relationTo") == main_entity.id
+                    and rt.get("property") == "crm:P46i_forms_part_of"
+                ):
                     ids.append(rel.id)
-    return {'count': count, 'ids': ids}
+    return {"count": count, "ids": ids}
 
 
-@app.route('/api/map-overlays', methods=['GET'])
+@app.route("/api/map-overlays", methods=["GET"])
 def get_map_overlays() -> Response:
     """Return all cached map overlays from OpenAtlas API v1."""
     try:
         overlays = ApiAccess.get_map_overlays()
     except (requests.RequestException, ValueError):
         overlays = []
-    return jsonify({'images': overlays})
+    return jsonify({"images": overlays})
 
 
-@app.route('/presentation-view/<int:id_>')
+@app.route("/presentation-view/<int:id_>")
 def presentation_view(id_: int) -> dict[str, Any]:
     """Retrieve full presentation details for an entity as JSON.
 
@@ -719,7 +781,7 @@ def presentation_view(id_: int) -> dict[str, Any]:
     return asdict(PresentationView.from_api(id_))
 
 
-@app.route('/entity-data/<int:id_>')
+@app.route("/entity-data/<int:id_>")
 def entity_data(id_: int) -> dict[str, Any]:
     """Generate all contextual display data for an entity page.
 
@@ -747,48 +809,53 @@ def entity_data(id_: int) -> dict[str, Any]:
     entity = PresentationView.from_api(id_)
     data = get_sub_count(entity)
     hierarchy = {
-        'ids': data['ids'],
-        'subs': data['count'],
-        'root': get_hierarchy(entity)}
+        "ids": data["ids"],
+        "subs": data["count"],
+        "root": get_hierarchy(entity),
+    }
     overview_map_geometry = entity.geometry_json
 
     if not overview_map_geometry:
-        if hierarchy.get('root'):
-            overview_map_geometry = get_parent_geometry(hierarchy['root'])
+        if hierarchy.get("root"):
+            overview_map_geometry = get_parent_geometry(hierarchy["root"])
         else:
             overview_map_geometry = {
-                'type': 'FeatureCollection',
-                'features': get_features_for_map(entity)}
+                "type": "FeatureCollection",
+                "features": get_features_for_map(entity),
+            }
     main_image, initial_images, images = get_entity_images(entity.files)
 
     external_identifiers_settings = {}
     for sys_id, data in g.settings.external_identifiers.items():
         resolved_data = data.copy()
-        if data.get('icon_type') == 'img' and data.get('icon_value'):
+        if data.get("icon_type") == "img" and data.get("icon_value"):
             from histarchexplorer.api.util import get_icon_url
-            resolved_data['icon_url'] = get_icon_url(data['icon_value'])
+
+            resolved_data["icon_url"] = get_icon_url(data["icon_value"])
         external_identifiers_settings[sys_id] = resolved_data
 
     return {
-        'entity': asdict(entity),
-        'spatial': {
-            'type': 'FeatureCollection',
-            'features': get_features_for_map(entity, hierarchy)},
-        'hierarchy': hierarchy,
-        'overviewMap': overview_map_geometry,
-        'categorizedTypes': get_categorized_types(entity.types),
-        'citeButton': get_cite_button(entity),
-        'refreshButton': get_refresh_button(entity.id) or "",
-        'mainImage': main_image,
-        'initialImage': initial_images,
-        'initialImages': initial_images,
-        'images': images,
-        'externalIdentifiersSettings': external_identifiers_settings}
+        "entity": asdict(entity),
+        "spatial": {
+            "type": "FeatureCollection",
+            "features": get_features_for_map(entity, hierarchy),
+        },
+        "hierarchy": hierarchy,
+        "overviewMap": overview_map_geometry,
+        "categorizedTypes": get_categorized_types(entity.types),
+        "citeButton": get_cite_button(entity),
+        "refreshButton": get_refresh_button(entity.id) or "",
+        "mainImage": main_image,
+        "initialImage": initial_images,
+        "initialImages": initial_images,
+        "images": images,
+        "externalIdentifiersSettings": external_identifiers_settings,
+    }
 
 
 def background_cache_relations(
-        app_: Any, entity_id: int, headers: dict[str, Any],
-        base_url: str) -> None:
+    app_: Any, entity_id: int, headers: dict[str, Any], base_url: str
+) -> None:
     """Fetch and cache all related entities in the background.
 
     Iterates through semantic relations and triggers a full API fetch for
@@ -799,7 +866,8 @@ def background_cache_relations(
             g.api_headers = headers
             try:
                 app_.logger.debug(
-                    "Background caching relations for %s", entity_id)
+                    "Background caching relations for %s", entity_id
+                )
                 entity = PresentationView.from_api(entity_id)
                 related_ids = set()
                 for relations in entity.relations.values():
@@ -813,19 +881,22 @@ def background_cache_relations(
                         time.sleep(0.5)
                     except Exception as e:
                         app_.logger.error(
-                            "Failed to cache related entity %s: %s", rid, e)
+                            "Failed to cache related entity %s: %s", rid, e
+                        )
             except Exception as e:
                 app_.logger.error(
-                    "Background caching failed for %s: %s", entity_id, e)
+                    "Background caching failed for %s: %s", entity_id, e
+                )
     except Exception as e:
         app_.logger.error(
-            "Failed to start background task for %s: %s", entity_id, e)
+            "Failed to start background task for %s: %s", entity_id, e
+        )
     finally:
         with _CACHE_LOCK:
             _CACHING_IN_PROGRESS.discard(entity_id)
 
 
-@app.route('/api/cache-related/<int:id_>', methods=['POST'])
+@app.route("/api/cache-related/<int:id_>", methods=["POST"])
 @login_required
 def cache_related(id_: int) -> str:
     """Initiate background caching for an entity's relations.
@@ -840,10 +911,12 @@ def cache_related(id_: int) -> str:
         if id_ in _CACHING_IN_PROGRESS or len(_CACHING_IN_PROGRESS) >= 32:
             return json.dumps({"status": "already_queued"})
         _CACHING_IN_PROGRESS.add(id_)
-    headers = getattr(g, 'api_headers', {})
+    headers = getattr(g, "api_headers", {})
     base_url = str(
-        app.config.get('PUBLIC_BASE_URL')
-        or app.config.get('ENTITY_WARMUP_BASE_URL', 'http://127.0.0.1:5000'))
+        app.config.get("PUBLIC_BASE_URL")
+        or app.config.get("ENTITY_WARMUP_BASE_URL", "http://127.0.0.1:5000")
+    )
     _CACHE_EXECUTOR.submit(
-        background_cache_relations, app, id_, headers, base_url)
+        background_cache_relations, app, id_, headers, base_url
+    )
     return json.dumps({"status": "success"})

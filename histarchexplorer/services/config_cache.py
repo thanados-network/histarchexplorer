@@ -3,24 +3,25 @@
 import copy
 import hashlib
 import json
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from flask import current_app, has_app_context
 
-SETTINGS_CACHE_KEY = 'config_cache:settings'
-BOOTSTRAP_CACHE_KEY = 'config_cache:bootstrap'
-CONFIG_VERSION_KEY = 'config_cache:version'
-BROWSE_VERSION_KEY = 'browse_cache:version'
+SETTINGS_CACHE_KEY = "config_cache:settings"
+BOOTSTRAP_CACHE_KEY = "config_cache:bootstrap"
+CONFIG_VERSION_KEY = "config_cache:version"
+BROWSE_VERSION_KEY = "browse_cache:version"
 DEFAULT_CONFIG_TTL = 300
 DEFAULT_BROWSE_TTL = 1800
-_NONE_SENTINEL = '__BROWSE_NONE__'
+_NONE_SENTINEL = "__BROWSE_NONE__"
 
 
 def _get_cache_backend() -> Any:
     """Return the active Flask-Caching backend instance, or None."""
     if not has_app_context():
         return None
-    ext = current_app.extensions.get('cache')
+    ext = current_app.extensions.get("cache")
     if not isinstance(ext, dict) or not ext:
         return None
     return next(iter(ext.values()))
@@ -31,8 +32,10 @@ def _config_ttl() -> int:
         return DEFAULT_CONFIG_TTL
     return max(
         1,
-        int(current_app.config.get(
-            'CONFIG_CACHE_TIMEOUT', DEFAULT_CONFIG_TTL)))
+        int(
+            current_app.config.get("CONFIG_CACHE_TIMEOUT", DEFAULT_CONFIG_TTL)
+        ),
+    )
 
 
 def _browse_ttl() -> int:
@@ -40,24 +43,26 @@ def _browse_ttl() -> int:
         return DEFAULT_BROWSE_TTL
     return max(
         1,
-        int(current_app.config.get(
-            'BROWSE_CACHE_TIMEOUT', DEFAULT_BROWSE_TTL)))
+        int(
+            current_app.config.get("BROWSE_CACHE_TIMEOUT", DEFAULT_BROWSE_TTL)
+        ),
+    )
 
 
 def is_config_cache_enabled() -> bool:
     """Return True when per-request config caching should be active."""
     if not has_app_context():
         return False
-    default = not current_app.config.get('TESTING', False)
-    return bool(current_app.config.get('CONFIG_CACHE_ENABLED', default))
+    default = not current_app.config.get("TESTING", False)
+    return bool(current_app.config.get("CONFIG_CACHE_ENABLED", default))
 
 
 def is_browse_cache_enabled() -> bool:
     """Return True when browse-list caching should be active."""
     if not has_app_context():
         return False
-    default = not current_app.config.get('TESTING', False)
-    return bool(current_app.config.get('BROWSE_CACHE_ENABLED', default))
+    default = not current_app.config.get("TESTING", False)
+    return bool(current_app.config.get("BROWSE_CACHE_ENABLED", default))
 
 
 def get_config_cache_version() -> int:
@@ -94,7 +99,8 @@ def invalidate_browse_cache() -> None:
     except Exception:
         if has_app_context():
             current_app.logger.warning(
-                'Browse cache invalidation failed', exc_info=True)
+                "Browse cache invalidation failed", exc_info=True
+            )
 
 
 def invalidate_config_cache() -> None:
@@ -111,14 +117,12 @@ def invalidate_config_cache() -> None:
     except Exception:
         if has_app_context():
             current_app.logger.warning(
-                'Config cache invalidation failed', exc_info=True)
+                "Config cache invalidation failed", exc_info=True
+            )
     invalidate_browse_cache()
 
 
-def _cached_deep(
-        key: str,
-        ttl: int,
-        loader: Callable[[], Any]) -> Any:
+def _cached_deep(key: str, ttl: int, loader: Callable[[], Any]) -> Any:
     backend = _get_cache_backend()
     if backend is None:
         return loader()
@@ -134,7 +138,8 @@ def _cached_deep(
     except Exception:
         if has_app_context():
             current_app.logger.warning(
-                'Cache write failed for %s', key, exc_info=True)
+                "Cache write failed for %s", key, exc_info=True
+            )
     return value
 
 
@@ -146,30 +151,31 @@ def get_cached_settings(loader: Callable[[], Any]) -> Any:
 
 
 def get_cached_bootstrap(
-        loader: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    loader: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
     """Load global config classes, properties, links, and filters."""
     if not is_config_cache_enabled():
         return loader()
     result: dict[str, Any] = _cached_deep(
-        BOOTSTRAP_CACHE_KEY, _config_ttl(), loader)
+        BOOTSTRAP_CACHE_KEY, _config_ttl(), loader
+    )
     return result
 
 
 def get_cached_config_entities(
-        language: str,
-        preferred_language: str,
-        loader: Callable[[], Any]) -> Any:
+    language: str, preferred_language: str, loader: Callable[[], Any]
+) -> Any:
     """Load localized ConfigEntity list with version-scoped cache key."""
     if not is_config_cache_enabled():
         return loader()
     version = get_config_cache_version()
-    key = f'config_cache:entities:{version}:{language}:{preferred_language}'
+    key = f"config_cache:entities:{version}:{language}:{preferred_language}"
     return _cached_deep(key, _config_ttl(), loader)
 
 
 def get_cached_browse_entities(
-        key_parts: tuple[Any, ...],
-        loader: Callable[[], Any]) -> Any:
+    key_parts: tuple[Any, ...], loader: Callable[[], Any]
+) -> Any:
     """Cache browse-list structures including None sentinel results."""
     if not is_browse_cache_enabled():
         return loader()
@@ -177,8 +183,8 @@ def get_cached_browse_entities(
     if backend is None:
         return loader()
     raw_key = json.dumps(key_parts, sort_keys=True, default=str)
-    digest = hashlib.sha256(raw_key.encode('utf-8')).hexdigest()[:24]
-    key = f'browse_entities:{get_browse_cache_version()}:{digest}'
+    digest = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:24]
+    key = f"browse_entities:{get_browse_cache_version()}:{digest}"
     try:
         cached = backend.get(key)
     except Exception:
@@ -194,5 +200,6 @@ def get_cached_browse_entities(
     except Exception:
         if has_app_context():
             current_app.logger.warning(
-                'Browse cache write failed for %s', key, exc_info=True)
+                "Browse cache write failed for %s", key, exc_info=True
+            )
     return value

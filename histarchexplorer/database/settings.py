@@ -15,7 +15,8 @@ def create_settings_table() -> None:
         (
             key   TEXT PRIMARY KEY,
             value JSONB NOT NULL
-        ); """)
+        ); """
+    )
 
 
 def get_settings() -> list[dict[str, Any]]:
@@ -29,7 +30,9 @@ def set_default_settings(key: str, value: Any) -> None:
         INSERT INTO tng.system_settings (key, value)
         VALUES (%s, %s)
         ON CONFLICT (key) DO NOTHING
-        """, (key, psycopg2.extras.Json(value)))
+        """,
+        (key, psycopg2.extras.Json(value)),
+    )
     invalidate_config_cache()
 
 
@@ -39,7 +42,9 @@ def save_settings(key: str, value: Any) -> None:
                 INSERT INTO tng.system_settings (key, value)
                 VALUES (%s, %s)
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-            """, (key, psycopg2.extras.Json(value)))
+            """,
+        (key, psycopg2.extras.Json(value)),
+    )
     invalidate_config_cache()
 
 
@@ -55,5 +60,6 @@ def save_settings_batch(items: dict[str, Any]) -> None:
             VALUES %s
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
             """,
-            rows)
+            rows,
+        )
     invalidate_config_cache()

@@ -73,11 +73,13 @@ function createOverviewMediaTile(file) {
     case "pdf":
       imageDiv.appendChild(createPDF(file, alt));
       break;
-    default:
+    default: {
       const fallback = document.createElement("img");
       fallback.src = file.url || "/static/images/placeholder.png";
       fallback.alt = alt;
       imageDiv.appendChild(fallback);
+      break;
+    }
   }
 
 
