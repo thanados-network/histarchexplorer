@@ -224,6 +224,10 @@ Configuration is loaded sequentially:
 
 ### Running Tests
 
+Tests drop and recreate the database configured by `DATABASE_NAME`. Point
+`instance/testing.py` to a dedicated database name ending in `_test`; test setup
+refuses other names and stops if a SQL script fails.
+
 Run the test suite using `pytest` via `uv` (slow tests are skipped by default):
 ```bash
 uv run pytest
