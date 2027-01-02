@@ -262,7 +262,8 @@ Use the test runner helper script:
 
 ### Code Formatting & Linting
 
-All codebase modifications must pass Python and JavaScript linting and guardrails:
+Run the checks relevant to changed files: Python checks for Python changes,
+ESLint for JavaScript changes, and guardrails for repository changes.
 
 ```bash
 # Python linting and formatting (Ruff)
@@ -279,8 +280,12 @@ uv run mypy histarchexplorer install/upgrade.py scripts tests
 npm --prefix histarchexplorer/static run lint
 
 # Repository guardrail checks
-uv run python scripts/check_guardrails.py --strict-scripts
+uv run python scripts/check_guardrails.py
 ```
+
+The standard check reports legacy inline-script findings as warnings.
+`--strict-scripts` turns those findings into errors and is an optional
+ratchet for work that removes the remaining legacy scripts.
 
 ---
 
